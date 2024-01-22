@@ -1,0 +1,25 @@
+package com.sportstech.programme.service;
+
+import com.sportstech.config.request.filter.SptRsqlArgs;
+import com.sportstech.model.common.dto.FilterDTO;
+import com.sportstech.model.programme.view.UserTrainingProgramme;
+import com.sportstech.programme.controller.dto.FeedbackDTO;
+import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
+
+public interface UserTrainingProgrammeDataService {
+
+	UserTrainingProgramme getOne(Long userProgrammeDataId);
+
+	UserTrainingProgramme getActive();
+
+	TrainingProgrammeListMobileDTO ListTrainingProgrammes(SptRsqlArgs args);
+
+	UserTrainingProgramme joinProgramme(Long programmeId);
+
+	UserTrainingProgramme cancelProgramme(Long userProgrammeDataId);
+
+	void createFeedback(Long userTrainingProgrammeId, FeedbackDTO feedbackData);
+
+	FilterDTO getFilterValues();
+
+}
