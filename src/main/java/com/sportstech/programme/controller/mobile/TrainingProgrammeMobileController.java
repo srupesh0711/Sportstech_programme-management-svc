@@ -15,8 +15,8 @@ import com.sportstech.config.language.util.SystemMessageCodeConstants;
 import com.sportstech.config.language.util.SystemMessageScopeConstants;
 import com.sportstech.config.request.filter.SptRsql;
 import com.sportstech.config.request.filter.SptRsqlArgs;
+import com.sportstech.config.response.MobileResponseData;
 import com.sportstech.config.response.Response;
-import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
@@ -38,34 +38,34 @@ public class TrainingProgrammeMobileController {
 
 	@GetMapping(value = { "/training/", "/training" })
 	@JsonView(value = { Views.AppSummarized.class })
-	public ResponseEntity<StandardResponseData<TrainingProgrammeListMobileDTO>> getAllTrainingProgrammes(
+	public ResponseEntity<MobileResponseData<TrainingProgrammeListMobileDTO>> getAllTrainingProgrammes(
 			@SptRsql(TrainingProgramme.class) SptRsqlArgs args) {
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeDataService.ListTrainingProgrammes(args));
+						HttpStatus.OK, programmeDataService.ListTrainingProgrammes(args), null);
 	}
 
 	@GetMapping(value = { "/training/active/", "/training/active" })
 	@JsonView(value = { Views.AppDetailed.class })
-	public ResponseEntity<StandardResponseData<UserTrainingProgramme>> getOneTrainingProgrammeDetails() {
+	public ResponseEntity<MobileResponseData<UserTrainingProgramme>> getOneTrainingProgrammeDetails() {
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeDataService.getActive());
+						HttpStatus.OK, programmeDataService.getActive(), null);
 	}
 
 	@GetMapping("/training/{programmeId}")
 	@JsonView(Views.AppDetailed.class)
-	public ResponseEntity<StandardResponseData<TrainingProgramme>> getTrainingProgrammeDetails(
+	public ResponseEntity<MobileResponseData<TrainingProgramme>> getTrainingProgrammeDetails(
 			@PathVariable("programmeId") Long programmeId) {
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeService.findById(programmeId));
+						HttpStatus.OK, programmeService.findById(programmeId), null);
 	}
 
 }

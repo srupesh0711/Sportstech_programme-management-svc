@@ -13,15 +13,18 @@ import org.springframework.web.bind.annotation.RestController;
 import com.sportstech.config.language.SystemMessageHandler;
 import com.sportstech.config.language.util.SystemMessageCodeConstants;
 import com.sportstech.config.language.util.SystemMessageScopeConstants;
+import com.sportstech.config.response.MobileResponseData;
 import com.sportstech.config.response.Response;
-import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.model.common.dto.FilterDTO;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
 import com.sportstech.programme.controller.dto.FeedbackDTO;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
 
+import lombok.extern.slf4j.Slf4j;
+
 @RestController
 @RequestMapping("/programme")
+@Slf4j
 public class UserTrainingProgrammeController {
 
 	@Autowired
@@ -31,44 +34,42 @@ public class UserTrainingProgrammeController {
 	private UserTrainingProgrammeDataService userTrainingProgrammeDataService;
 
 	@PostMapping(value = { "/training/{programmeId}/join", "/programme/{programmeId}/join/" })
-	public ResponseEntity<StandardResponseData<UserTrainingProgramme>> join(
-			@PathVariable("programmeId") Long programmeId) {
+	public ResponseEntity<MobileResponseData<UserTrainingProgramme>> join(@PathVariable("programmeId") Long programmeId) {
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, userTrainingProgrammeDataService.joinProgramme(programmeId));
+						HttpStatus.OK, userTrainingProgrammeDataService.joinProgramme(programmeId), null);
 	}
 
 	@PostMapping(value = { "/training/cancel/{userTrainingProgrammeId}", "/training/cancel/{userTrainingProgrammeId}/" })
-	public ResponseEntity<StandardResponseData<UserTrainingProgramme>> cancel(
+	public ResponseEntity<MobileResponseData<UserTrainingProgramme>> cancel(
 			@PathVariable("userTrainingProgrammeId") Long userTrainingProgrammeDataId) {
-		return Response
-				.standard(
-						systemMessageHandler
-								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, userTrainingProgrammeDataService.cancelProgramme(userTrainingProgrammeDataId));
+		log.info("CANCEL METHOD");
+		return Response.standardMobile(
+				systemMessageHandler.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL)
+						.getBody(),
+				HttpStatus.OK, userTrainingProgrammeDataService.cancelProgramme(userTrainingProgrammeDataId), null);
 	}
 
 	@PostMapping(value = { "/training/feedback/{userTrainingProgrammeId}" })
-	public ResponseEntity<StandardResponseData<Object>> createFeedback(
+	public ResponseEntity<MobileResponseData<Object>> createFeedback(
 			@PathVariable("userTrainingProgrammeId") Long userTrainingProgrammeId, @RequestBody FeedbackDTO feedbackData) {
 		userTrainingProgrammeDataService.createFeedback(userTrainingProgrammeId, feedbackData);
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, null);
+						HttpStatus.OK, null, null);
 	}
 
 	@GetMapping("/training/filters")
-	public ResponseEntity<StandardResponseData<FilterDTO>> getFilterValues() {
+	public ResponseEntity<MobileResponseData<FilterDTO>> getFilterValues() {
 		return Response
-				.standard(
+				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, userTrainingProgrammeDataService.getFilterValues());
+						HttpStatus.OK, userTrainingProgrammeDataService.getFilterValues(), null);
 	}
-
 
 }

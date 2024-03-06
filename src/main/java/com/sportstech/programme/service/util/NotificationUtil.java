@@ -9,7 +9,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -160,9 +162,10 @@ public class NotificationUtil {
 
 	public void scheduleUserInactiveNotification(UserTrainingProgrammeData programmeData) {
 
-		String deviceToken = programmeData.getUser().getDeviceToken();
+		List<String> deviceTokens = trainingProgrammeViewRepository.getDeviceTokenDetails(programmeData.getUser().getId())
+				.stream().filter(Objects::nonNull).map(dto -> dto.getToken()).collect(Collectors.toList());
 
-		if (StringUtils.isNotBlank(deviceToken)) {
+		if (CollectionUtils.isNotEmpty(deviceTokens)) {
 			Long repeatTime = Long.valueOf(1000 * 60 * 60 * 24 * 7);
 			Instant startTime = Instant.now().plus(inactiveScheduleDays, ChronoUnit.DAYS).atZone(ZoneOffset.UTC).withHour(17)
 					.withMinute(0).withSecond(0).withNano(0).toInstant();
@@ -174,7 +177,7 @@ public class NotificationUtil {
 					: userInactiveTemplateKeyDe;
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(List.of(deviceToken)).build();
+					.deviceTokens(deviceTokens).build();
 
 			jobData.getData().put("type", "active_training_plan");
 
@@ -198,7 +201,11 @@ public class NotificationUtil {
 		String jobName = String.format("tpinactive-%d-%d", programmeData.getProgramme().getId(),
 				programmeData.getUser().getId());
 		String jobGroup = "training-programme-user-inactive";
-		schedulerUtils.deleteJob(jobName, jobGroup);
+		try {
+			schedulerUtils.deleteJob(jobName, jobGroup);
+		} catch (Exception e) {
+			log.info("No Jobs to delete.");
+		}
 	}
 
 	public void updateInactiveNotificationSchedule(UserTrainingProgrammeData programmeData) {
@@ -217,9 +224,10 @@ public class NotificationUtil {
 
 	public void scheduleWeek1RestDayNotification(UserTrainingProgrammeData programmeData) {
 
-		String deviceToken = programmeData.getUser().getDeviceToken();
+		List<String> deviceTokens = trainingProgrammeViewRepository.getDeviceTokenDetails(programmeData.getUser().getId())
+				.stream().filter(Objects::nonNull).map(dto -> dto.getToken()).collect(Collectors.toList());
 
-		if (StringUtils.isNotBlank(deviceToken)) {
+		if (CollectionUtils.isNotEmpty(deviceTokens)) {
 			Instant startTime = Instant.now().plus(1l, ChronoUnit.DAYS).atZone(ZoneOffset.UTC).withHour(17).withMinute(0)
 					.withSecond(0).withNano(0).toInstant();
 
@@ -230,7 +238,7 @@ public class NotificationUtil {
 					: week1RestDayTemplateKeyDe;
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(List.of(deviceToken)).build();
+					.deviceTokens(deviceTokens).build();
 
 			jobData.getData().put("type", "recipe");
 
@@ -251,9 +259,10 @@ public class NotificationUtil {
 
 	public void scheduleWeek2RestDayNotification(UserTrainingProgrammeData programmeData) {
 
-		String deviceToken = programmeData.getUser().getDeviceToken();
+		List<String> deviceTokens = trainingProgrammeViewRepository.getDeviceTokenDetails(programmeData.getUser().getId())
+				.stream().filter(Objects::nonNull).map(dto -> dto.getToken()).collect(Collectors.toList());
 
-		if (StringUtils.isNotBlank(deviceToken)) {
+		if (CollectionUtils.isNotEmpty(deviceTokens)) {
 			Instant startTime = Instant.now().plus(1l, ChronoUnit.DAYS).atZone(ZoneOffset.UTC).withHour(17).withMinute(0)
 					.withSecond(0).withNano(0).toInstant();
 
@@ -264,7 +273,7 @@ public class NotificationUtil {
 					: week2RestDayTemplateKeyDe;
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(List.of(deviceToken)).build();
+					.deviceTokens(deviceTokens).build();
 
 			jobData.getData().put("type", "Yoga");
 

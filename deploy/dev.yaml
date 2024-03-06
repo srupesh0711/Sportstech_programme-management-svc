@@ -31,7 +31,7 @@ metadata:
   labels:
     app: program-mgmt
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: program-mgmt
@@ -50,24 +50,5 @@ spec:
         env:
         - name: PROFILE
           value: "dev"
----
-apiVersion: networking.istio.io/v1alpha3
-kind: VirtualService
-metadata:
-  name: program-mgmt
-  namespace: platform
-spec:
-  hosts:
-  - "api-dev.sportstech.app"
-  gateways:
-  - httpsgateway
-  http:
-  - match:
-    - uri:
-        prefix: /program-mgmt-svc
-    rewrite:
-      uri: " "
-    route:
-    - destination:
-        host: program-mgmt
+
 

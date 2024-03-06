@@ -153,7 +153,6 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		if (!userTrainingProgrammeData.getId().equals(userProgrammeDataId)) {
 			throw new IllegalArgumentException("Invalid User Training Program Data Id");
 		}
-
 		userTrainingProgrammeData.setStatus(CANCELLED);
 
 		userTrainingProgrammeData = programmeDataRepository.save(userTrainingProgrammeData);

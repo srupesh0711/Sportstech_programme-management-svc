@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.config.util.RestUtil;
 import com.sportstech.model.programme.TrainingProgramme;
+import com.sportstech.model.programme.TrainingProgrammeAnalytics;
 import com.sportstech.model.programme.data.UserTrainingProgrammeData;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListAnalyticsDTO;
 import com.sportstech.programme.controller.dto.UpdateMultipleDTO;
@@ -34,6 +35,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Override
 	public TrainingProgramme create(TrainingProgramme trainingProgramme) {
+		TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
+				.cancelledCount(0L).build();
+		trainingProgramme.setAnalytics(analytics);
 		return trainingProgrammeRepository.save(trainingProgramme);
 	}
 
