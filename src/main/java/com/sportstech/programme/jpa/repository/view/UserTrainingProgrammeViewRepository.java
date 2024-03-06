@@ -1,5 +1,6 @@
 package com.sportstech.programme.jpa.repository.view;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.Query;
@@ -8,6 +9,7 @@ import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 import com.sportstech.config.jpa.repository.SportstechRepository;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
+import com.sportstech.programme.controller.dto.DeviceTokenDTO;
 
 @RepositoryRestResource(exported = false)
 public interface UserTrainingProgrammeViewRepository extends SportstechRepository<UserTrainingProgramme, Long> {
@@ -17,5 +19,13 @@ public interface UserTrainingProgrammeViewRepository extends SportstechRepositor
 
 	@Query(value = "SELECT * FROM training_programme_view WHERE user_id = :userId AND status = 'ACTIVE'", nativeQuery = true)
 	Optional<UserTrainingProgramme> findActiveProgram(@Param("userId") Long userId);
+
+	@Query(value = "SELECT  distinct t1.client,t1.id AS userActivityId, t2.id AS firebaseTokenId, t2.token, t2.created_date\r\n"
+			+ "FROM user_activity t1\r\n" + "JOIN (\r\n" + "    SELECT *,\r\n"
+			+ "           ROW_NUMBER() OVER (PARTITION BY user_activity_id ORDER BY created_date DESC) AS rn\r\n"
+			+ "    FROM firebase_token\r\n" + ") t2 ON t1.id = t2.user_activity_id\r\n"
+			+ "WHERE t2.rn = 1 and t1.user_id=11769\r\n" + "AND t2.token != '' \r\n"
+			+ "AND t2.token IS NOT NULL", nativeQuery = true)
+	List<DeviceTokenDTO> getDeviceTokenDetails(@Param("userId") Long userId);
 
 }
