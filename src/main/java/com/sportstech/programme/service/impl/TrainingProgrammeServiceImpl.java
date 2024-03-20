@@ -86,6 +86,14 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 		trainingProgrammeRepository.deleteById(id);
 	}
 
+	@Override
+	public TrainingProgramme getTrainingProgrammeRecommendation() {
+		return trainingProgrammeRepository.getTrainingProgrammeRecommendation().orElseThrow(() -> {
+			throw new ResourceNotFoundException(String.format("Unable to find training programme"));
+		});
+
+	}
+
 	private TrainingProgramme getTrainingProgramme(Long id) {
 		return trainingProgrammeRepository.findById(id).orElseThrow(() -> {
 			throw new ResourceNotFoundException(String.format("Unable to find training programme %s", id));

@@ -68,4 +68,14 @@ public class TrainingProgrammeMobileController {
 						HttpStatus.OK, programmeService.findById(programmeId), null);
 	}
 
+	@GetMapping(value = { "/recommendation/", "/recommendation" })
+	@JsonView(value = { Views.AppSummarized.class })
+	public ResponseEntity<MobileResponseData<TrainingProgramme>> getTrainingProgrammeRecommendation() {
+		return Response
+				.standardMobile(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.getTrainingProgrammeRecommendation(), null);
+	}
+
 }

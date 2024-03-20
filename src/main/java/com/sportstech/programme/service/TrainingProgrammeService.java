@@ -22,4 +22,6 @@ public interface TrainingProgrammeService {
 
 	void delete(Long id);
 
+	TrainingProgramme getTrainingProgrammeRecommendation();
+
 }
