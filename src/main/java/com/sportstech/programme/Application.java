@@ -2,9 +2,10 @@ package com.sportstech.programme;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
 
-@SpringBootApplication
+@SpringBootApplication(exclude = { RedisAutoConfiguration.class })
 @EntityScan(basePackages = { "com.sportstech.model", "com.sportstech.util" })
 public class Application {
 
