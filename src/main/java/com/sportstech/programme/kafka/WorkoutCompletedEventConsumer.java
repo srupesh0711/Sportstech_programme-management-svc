@@ -4,6 +4,7 @@ import java.util.Optional;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
@@ -19,6 +20,7 @@ import com.sportstech.model.programme.data.UserTrainingProgrammeData;
 import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleDayData;
 import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleTimeSlotData;
 import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleWeekData;
+import com.sportstech.model.programme.dto.TrainingProgrammeChallengeGoalEventData;
 import com.sportstech.model.workout.kafka.WorkoutSessionCompletedEventData;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
@@ -49,6 +51,9 @@ public class WorkoutCompletedEventConsumer extends AbstractKafkaConsumer<Workout
 
 	@Autowired
 	private TrainingProgrammeRepository trainingProgrammeRepository;
+
+	@Value("${kafka.topic.training.prog.challenge.completed}")
+	private String trainingProgrammeChallengeCompletedTopic;
 
 	@Autowired
 	private NotificationUtil notificationUtil;
@@ -198,6 +203,16 @@ public class WorkoutCompletedEventConsumer extends AbstractKafkaConsumer<Workout
 			if (programmeData.isPresent()) {
 				programmeData.get().setStatus(COMPLETED);
 				programmeDataRepository.save(programmeData.get());
+
+				String token = AuthUtil.getAuthToken();
+				TrainingProgrammeChallengeGoalEventData eventData = TrainingProgrammeChallengeGoalEventData.builder()
+						.trainingProgrammeId(programmeData.get().getProgramme().getId())
+						.userTrainingDataId(programmeData.get().getId()).userId(userId).build();
+				Event<TrainingProgrammeChallengeGoalEventData> trainingProgrammeChallengeCompletedEvent = Event
+						.<TrainingProgrammeChallengeGoalEventData>builder().name("training-programme-challenge-completed")
+						.token(token).data(eventData).build();
+
+				kafkaUtil.sendMessage(trainingProgrammeChallengeCompletedTopic, trainingProgrammeChallengeCompletedEvent);
 
 				TrainingProgramme trainingProgramme = trainingProgrammeRepository
 						.findById(programmeData.get().getProgramme().getId()).orElseThrow(() -> {
