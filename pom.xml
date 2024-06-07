@@ -15,10 +15,10 @@
 	<description>Programme Management Service for Sportstech Live</description>
 	<properties>
 		<java.version>17</java.version>
-		<stl-config.version>0.0.14-SNAPSHOT-redis-1</stl-config.version>
-		<programme-model-library.version>0.0.5-SNAPSHOT-redis-1</programme-model-library.version>
-		<communication-model-library.version>0.0.11-SNAPSHOT-redis-1</communication-model-library.version>
-		<common-utils.version>0.0.9-SNAPSHOT-redis-1</common-utils.version>
+		<stl-config.version>0.0.14-SNAPSHOT-1</stl-config.version>
+		<programme-model-library.version>0.0.5-SNAPSHOT-1</programme-model-library.version>
+		<communication-model-library.version>0.0.11-SNAPSHOT-1</communication-model-library.version>
+		<common-utils.version>0.0.9-SNAPSHOT-1</common-utils.version>
 	</properties>
 	<dependencies>
 		<dependency>
