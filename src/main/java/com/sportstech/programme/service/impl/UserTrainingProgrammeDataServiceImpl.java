@@ -19,11 +19,16 @@ import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
 
+import com.sportstech.config.exception.SportstechException;
+import com.sportstech.config.language.SystemMessageHandler;
+import com.sportstech.config.language.util.SystemMessageCodeConstants;
+import com.sportstech.config.language.util.SystemMessageScopeConstants;
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.config.util.AuthUtil;
@@ -85,6 +90,9 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 	@Autowired
 	private AuthUtil authUtil;
+
+	@Autowired
+	private SystemMessageHandler systemMessageHandler;
 
 	@Value("${equipment.svc.url}")
 	private String equipmentManagementServiceUrl;
@@ -556,6 +564,32 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 			throw new IllegalArgumentException("You have not completed your current programme yet.");
 		}
 
+	}
+
+	@SuppressWarnings("unchecked")
+	@Override
+	public Page<UserTrainingProgramme> find(SptRsqlArgs args) {
+		Page<UserTrainingProgramme> userTrainingProgramme = null;
+		Specification<UserTrainingProgramme> published = (root, query, builder) -> builder.equal(root.get("published"),
+				true);
+		if (StringUtils.isNotBlank(args.getSearch())) {
+			userTrainingProgramme = trainingProgrammeViewRepository
+					.findAll(published.and((Specification<UserTrainingProgramme>) args.getSpec()), args.getPageable());
+		} else {
+			userTrainingProgramme = trainingProgrammeViewRepository.findAll(published, args.getPageable());
+		}
+		// trainingProgrammeViewRepository.findAll(args)
+		return userTrainingProgramme;
+	}
+
+	@Override
+	public UserTrainingProgramme findById(Long id) {
+		UserTrainingProgramme userTrainingProgramme = trainingProgrammeViewRepository.findById(id).orElseThrow(() -> {
+			throw new SportstechException(HttpStatus.NOT_FOUND, systemMessageHandler
+					.getSystemMessage(SystemMessageCodeConstants.FAILURE, SystemMessageScopeConstants.GLOBAL).getBody());
+		});
+
+		return userTrainingProgramme;
 	}
 
 }

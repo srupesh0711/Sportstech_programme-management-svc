@@ -1,5 +1,7 @@
 package com.sportstech.programme.service;
 
+import org.springframework.data.domain.Page;
+
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.model.common.dto.FilterDTO;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
@@ -21,5 +23,9 @@ public interface UserTrainingProgrammeDataService {
 	void createFeedback(Long userTrainingProgrammeId, FeedbackDTO feedbackData);
 
 	FilterDTO getFilterValues();
+
+	Page<UserTrainingProgramme> find(SptRsqlArgs search);
+
+	UserTrainingProgramme findById(Long challengeId);
 
 }
