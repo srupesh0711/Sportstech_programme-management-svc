@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.stereotype.Component;
 
+import com.sportstech.config.logging.LogUtil;
 import com.sportstech.config.model.Event;
 import com.sportstech.config.model.SchedulerEventData;
 import com.sportstech.config.util.AuthUtil;
@@ -32,9 +33,6 @@ import com.sportstech.programme.jpa.repository.view.UserTrainingProgrammeViewRep
 import com.sportstech.util.communication.CommunicationUtils;
 import com.sportstech.util.scheduler.SchedulerUtils;
 
-import lombok.extern.slf4j.Slf4j;
-
-@Slf4j
 @Component
 public class NotificationUtil {
 
@@ -95,6 +93,9 @@ public class NotificationUtil {
 	private AuthUtil authUtil;
 
 	@Autowired
+	private LogUtil log;
+
+	@Autowired
 	private CommunicationUtils communicationUtils;
 
 	@Autowired
@@ -117,7 +118,7 @@ public class NotificationUtil {
 	}
 
 	private void sendEmail(Long userTrainingProgrammeId, String englishKey, String germanKey) {
-		log.info("Initiating Email Notification: {}, {}, {}", userTrainingProgrammeId, englishKey, germanKey);
+		log.info("Initiating Email Notification: {}, {}", userTrainingProgrammeId, englishKey);
 		UserTrainingProgramme trainingProgramme = trainingProgrammeViewRepository.findById(userTrainingProgrammeId)
 				.orElseThrow(() -> {
 					throw new ResourceNotFoundException("Training Programme Data Not Found");
