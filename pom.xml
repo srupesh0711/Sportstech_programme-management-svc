@@ -16,7 +16,7 @@
 	<properties>
 		<java.version>17</java.version>
 		<stl-config.version>0.0.21</stl-config.version>
-		<programme-model-library.version>0.0.7-SNAPSHOT-1</programme-model-library.version>
+		<programme-model-library.version>0.0.7</programme-model-library.version>
 		<communication-model-library.version>0.0.13</communication-model-library.version>
 		<common-utils.version>0.0.11</common-utils.version>
 	</properties>
