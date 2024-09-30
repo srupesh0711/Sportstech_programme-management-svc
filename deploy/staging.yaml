@@ -70,8 +70,8 @@ spec:
     apiVersion: apps/v1
     kind: Deployment
     name: program-mgmt
-  minReplicas: 1
-  maxReplicas: 3
+  minReplicas: 2
+  maxReplicas: 5
   metrics:
   - type: Resource
     resource:
@@ -85,6 +85,3 @@ spec:
       target:
         type: Utilization
         averageUtilization: 80
-
-
-
