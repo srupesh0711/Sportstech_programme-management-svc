@@ -51,13 +51,14 @@ spec:
         - name: PROFILE
           value: "dev"
         - name: JAVA_OPTS
-          value: "-Xms1.5g -Xmx1.5g"  # JVM heap size options
+          value: "-Xms1g -Xmx1.5g"  # JVM heap size options
         resources:
           requests:
-            memory: "1.7Gi"    
+            memory: "1Gi"    
             cpu: "100m"          
           limits:
-            memory: "1.7Gi"     
+            memory: "2Gi"     
+            cpu: "300m"     
 ---
 apiVersion: autoscaling/v2
 kind: HorizontalPodAutoscaler
