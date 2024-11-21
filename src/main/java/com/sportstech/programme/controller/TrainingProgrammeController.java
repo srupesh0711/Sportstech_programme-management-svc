@@ -123,4 +123,15 @@ public class TrainingProgrammeController {
 						HttpStatus.OK, "success");
 	}
 
+	@GetMapping(value = { "/training/ai/", "/training/ai" })
+	@JsonView(Views.CmsSummarized.class)
+	public ResponseEntity<StandardResponseData<TrainingProgramme>> getAiTrainingProgrammes(
+			@SptRsql(TrainingProgramme.class) SptRsqlArgs args) {
+		return Response
+				.standard(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, trainingProgrammeService.getTrainingProgrammeRecommendation());
+	}
+
 }
