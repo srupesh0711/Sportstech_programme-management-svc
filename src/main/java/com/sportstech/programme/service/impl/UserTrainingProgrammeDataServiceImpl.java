@@ -148,6 +148,9 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		notificationUtil.sendProgramStartedNotification(userTrainingProgrammeData.getId());
 
+		if ("NEW".equals(trainingProgramme.getStatus()) && "AI-RECOMMENDED".equals(trainingProgramme.getType())) {
+			trainingProgramme.setStatus("ACTIVE");
+		}
 		trainingProgramme.getAnalytics().setStartedCount(trainingProgramme.getAnalytics().getStartedCount() + 1);
 		trainingProgrammeRepository.save(trainingProgramme);
 
@@ -314,7 +317,23 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		UserTrainingProgramme activeTrainingProgramme = trainingProgrammeViewRepository.findActiveProgram(userId)
 				.orElse(null);
 
+		Page<TrainingProgramme> aiTrainingProgramme = null;
+
+		// Combine Specifications
 		Specification<TrainingProgramme> isPublished = (root, query, builder) -> builder.equal(root.get("published"), true);
+		Specification<TrainingProgramme> type = (root, query, builder) -> builder.equal(root.get("type"), "AI-RECOMMENDED");
+		Specification<TrainingProgramme> user = (root, query, builder) -> builder.equal(root.get("userId"), userId);
+
+		Specification<TrainingProgramme> aiSpec = isPublished.and(type).and(user);
+
+		// Add search filter if present
+		if (StringUtils.isNotBlank(args.getSearch())) {
+			Specification<TrainingProgramme> searchSpec = (Specification<TrainingProgramme>) args.getSpec();
+			aiSpec = aiSpec.and(searchSpec);
+		}
+
+		aiTrainingProgramme = trainingProgrammeRepository.findAll(aiSpec, args.getPageable());
+
 		if (Objects.nonNull(activeTrainingProgramme)) {
 			populateStats(activeTrainingProgramme);
 			Specification<TrainingProgramme> withoutActive = (root, query, builder) -> builder.notEqual(root.get("id"),
@@ -335,7 +354,7 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		}
 		return TrainingProgrammeListMobileDTO.builder().activeProgramme(activeTrainingProgramme)
-				.trainingProgrammes(trainingProgramme).build();
+				.trainingProgrammes(trainingProgramme).aiTrainingProgrammes(aiTrainingProgramme).build();
 	}
 
 	@Override

@@ -1,11 +1,15 @@
 package com.sportstech.programme.controller.mobile;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.fasterxml.jackson.annotation.JsonView;
@@ -17,8 +21,10 @@ import com.sportstech.config.request.filter.SptRsql;
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.config.response.MobileResponseData;
 import com.sportstech.config.response.Response;
+import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
+import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
 import com.sportstech.programme.service.TrainingProgrammeService;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
@@ -76,6 +82,29 @@ public class TrainingProgrammeMobileController {
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
 						HttpStatus.OK, programmeService.getTrainingProgrammeRecommendation(), null);
+	}
+
+	@PostMapping(value = { "/add/", "/add" })
+	@JsonView(value = { Views.AppSummarized.class })
+	public ResponseEntity<MobileResponseData<TrainingProgramme>> addTrainingProgrammeRecommendation(
+			@RequestBody RecommendationTrainingRequestDTO type) {
+		return Response
+				.standardMobile(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.addTrainingProgram(type), null);
+	}
+
+	@GetMapping(value = { "/training/completed/", "/training/completed" })
+	public ResponseEntity<StandardResponseData<Page<TrainingProgramme>>> getSubscriptionRevenueReport(
+			@RequestParam(value = "language", required = false, defaultValue = "") String language,
+			@RequestParam(value = "title", required = false, defaultValue = "") String title,
+			@SptRsql(TrainingProgramme.class) SptRsqlArgs args) {
+		return Response
+				.standard(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.getCompletedTrainingProgramme(language, title, args));
 	}
 
 }

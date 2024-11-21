@@ -20,4 +20,6 @@ public class TrainingProgrammeListMobileDTO {
 
 	private Page<TrainingProgramme> trainingProgrammes;
 
+	private Page<TrainingProgramme> aiTrainingProgrammes;
+
 }

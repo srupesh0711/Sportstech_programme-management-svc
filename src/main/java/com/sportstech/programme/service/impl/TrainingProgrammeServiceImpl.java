@@ -1,28 +1,50 @@
 package com.sportstech.programme.service.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestTemplate;
 
 import com.sportstech.config.request.filter.SptRsqlArgs;
+import com.sportstech.config.util.AuthUtil;
 import com.sportstech.config.util.RestUtil;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.TrainingProgrammeAnalytics;
 import com.sportstech.model.programme.data.UserTrainingProgrammeData;
+import com.sportstech.programme.controller.dto.AiTrainingProgramDTO;
+import com.sportstech.programme.controller.dto.AiTrainingProgramUserDTO;
+import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListAnalyticsDTO;
 import com.sportstech.programme.controller.dto.UpdateMultipleDTO;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
 import com.sportstech.programme.service.TrainingProgrammeService;
 
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
 @Service
 public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
+
+	@Value("${app.training.program.url}")
+	private String TRAINING_PROGRAM_API;
+
+	@Autowired
+	private RestTemplate restTemplate;
 
 	@Autowired
 	private TrainingProgrammeRepository trainingProgrammeRepository;
@@ -98,6 +120,106 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 		return trainingProgrammeRepository.findById(id).orElseThrow(() -> {
 			throw new ResourceNotFoundException(String.format("Unable to find training programme %s", id));
 		});
+	}
+
+	@Override
+	public TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO requestDTO) {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		String language = AuthUtil.getUserPrincipal().getLanguage();
+
+		Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId,
+				language);
+
+		if (existingProgram.isEmpty()) {
+			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
+
+			if (result.isSuccess()) {
+				TrainingProgramme trainingProgramme = result.getData();
+
+				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
+						.cancelledCount(0L).build();
+
+				trainingProgramme.setAnalytics(analytics);
+
+				return trainingProgrammeRepository.save(trainingProgramme);
+			}
+		}
+
+		if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
+			TrainingProgramme programToUpdate = existingProgram.get();
+
+			if ("NEW".equals(programToUpdate.getStatus())) {
+				programToUpdate.setPublished(false);
+			}
+
+			trainingProgrammeRepository.save(programToUpdate);
+
+			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
+
+			if (result.isSuccess()) {
+				TrainingProgramme newTrainingProgramme = result.getData();
+
+				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
+						.cancelledCount(0L).build();
+
+				newTrainingProgramme.setAnalytics(analytics);
+
+				return trainingProgrammeRepository.save(newTrainingProgramme);
+			}
+		}
+
+		return null;
+	}
+
+	private AiTrainingProgramDTO invokeTrainingProgramAPI() {
+		try {
+			AiTrainingProgramUserDTO aiTrainingProgramUserDTO = new AiTrainingProgramUserDTO();
+			aiTrainingProgramUserDTO.setUserId(AuthUtil.getUserPrincipal().getUserId());
+			aiTrainingProgramUserDTO.setPreferredLanguage(AuthUtil.getUserPrincipal().getLanguage());
+
+			String token = AuthUtil.getUserPrincipal().getJwtToken();
+
+			HttpHeaders headers = new HttpHeaders();
+			headers.add("Content-Type", "application/json");
+			headers.add("Authorization", "Bearer " + token);
+			headers.add("Accept", MediaType.APPLICATION_JSON_VALUE);
+
+			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(aiTrainingProgramUserDTO, headers);
+
+			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API, HttpMethod.POST,
+					request, AiTrainingProgramDTO.class);
+
+			if (response.getStatusCode().is2xxSuccessful()) {
+				return response.getBody();
+			} else {
+				log.error("API CALL FAILED: {}\n{}", response.getStatusCode(), response.getBody());
+				return AiTrainingProgramDTO.builder().success(false).build();
+			}
+
+		} catch (Exception e) {
+			log.error("Error while invoking Taining Program API", e);
+			throw e;
+		}
+	}
+
+	@Override
+	@SuppressWarnings("unchecked")
+	public Page<TrainingProgramme> getCompletedTrainingProgramme(String language, String title, SptRsqlArgs args) {
+
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+
+		List<String> languageValues = new ArrayList<>();
+
+		if (StringUtils.isBlank(language)) {
+			languageValues = List.of("en", "de", "es", "it", "fr");
+		} else {
+			languageValues.add(language);
+		}
+
+		Page<TrainingProgramme> completedTrainingProgramme = trainingProgrammeRepository.findCompletedProgram(userId,
+				languageValues, title, args.getPageable());
+
+		return completedTrainingProgramme;
 	}
 
 }

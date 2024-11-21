@@ -3,8 +3,11 @@ package com.sportstech.programme.service;
 import java.util.List;
 import java.util.Map;
 
+import org.springframework.data.domain.Page;
+
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.model.programme.TrainingProgramme;
+import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListAnalyticsDTO;
 import com.sportstech.programme.controller.dto.UpdateMultipleDTO;
 
@@ -23,5 +26,9 @@ public interface TrainingProgrammeService {
 	void delete(Long id);
 
 	TrainingProgramme getTrainingProgrammeRecommendation();
+
+	TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO type);
+
+	Page<TrainingProgramme> getCompletedTrainingProgramme(String language, String title, SptRsqlArgs args);
 
 }
