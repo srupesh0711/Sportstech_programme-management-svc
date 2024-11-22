@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -55,6 +57,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Value("${equipment.svc.url}")
 	private String categoryServiceUrl;
+
+	@Autowired
+	private RedissonClient redis;
 
 	@Override
 	public TrainingProgramme create(TrainingProgramme trainingProgramme) {
@@ -123,42 +128,58 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 		});
 	}
 
-	@Transactional
 	@Override
+	@Transactional
 	public TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO requestDTO) {
 		TrainingProgramme response = null;
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
 		String language = AuthUtil.getUserPrincipal().getLanguage();
 
-		Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId,
-				language);
+		String trainingProgramGenLockName = (new StringBuilder()).append("STL-AI-TRAININGPROGRAM-GENERATION-")
+				.append(userId).toString();
 
-		if (existingProgram.isEmpty()) {
-			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
+		RLock lock = redis.getFairLock(trainingProgramGenLockName);
+		lock.lock();
+		try {
+			Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId,
+					language);
 
-			if (result.isSuccess()) {
-				TrainingProgramme trainingProgramme = result.getData();
-				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
-						.cancelledCount(0L).build();
+			if (existingProgram.isEmpty()) {
+				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
-				trainingProgramme.setAnalytics(analytics);
-				response = trainingProgrammeRepository.save(trainingProgramme);
+				if (result.isSuccess()) {
+					TrainingProgramme trainingProgramme = result.getData();
+					TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L)
+							.completedCount(0L).cancelledCount(0L).build();
+
+					trainingProgramme.setAnalytics(analytics);
+					response = trainingProgrammeRepository.save(trainingProgramme);
+				}
+				return response;
 			}
-		} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
-			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
-			if (result.isSuccess()) {
-				TrainingProgramme newTrainingProgramme = result.getData();
-				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
-						.cancelledCount(0L).build();
+			if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
+				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
-				newTrainingProgramme.setAnalytics(analytics);
-				trainingProgrammeRepository.delete(existingProgram.get());
-				response = trainingProgrammeRepository.save(newTrainingProgramme);
+				if (result.isSuccess()) {
+					TrainingProgramme newTrainingProgramme = result.getData();
+					TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L)
+							.completedCount(0L).cancelledCount(0L).build();
+
+					newTrainingProgramme.setAnalytics(analytics);
+
+					trainingProgrammeRepository.delete(existingProgram.get());
+					response = trainingProgrammeRepository.save(newTrainingProgramme);
+				}
 			}
+
+			return response;
+		} catch (Exception e) {
+			log.error("Exception occurred during adding or updating the training program", e);
+			throw new RuntimeException("Error occurred while processing the training program", e);
+		} finally {
+			lock.unlock();
 		}
-
-		return response;
 	}
 
 	private AiTrainingProgramDTO invokeTrainingProgramAPI() {
