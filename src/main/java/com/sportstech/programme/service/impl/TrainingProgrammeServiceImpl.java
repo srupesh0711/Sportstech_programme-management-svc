@@ -19,7 +19,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import com.sportstech.config.request.filter.SptRsqlArgs;
@@ -59,7 +58,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	private String categoryServiceUrl;
 
 	@Autowired
-	private RedissonClient redis;
+	private RedissonClient redisClient;
 
 	@Override
 	public TrainingProgramme create(TrainingProgramme trainingProgramme) {
@@ -129,21 +128,20 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	}
 
 	@Override
-	@Transactional
 	public TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO requestDTO) {
 		TrainingProgramme response = null;
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
-		String language = AuthUtil.getUserPrincipal().getLanguage();
 
 		String trainingProgramGenLockName = (new StringBuilder()).append("STL-AI-TRAININGPROGRAM-GENERATION-")
 				.append(userId).toString();
 
-		RLock lock = redis.getFairLock(trainingProgramGenLockName);
+		RLock lock = redisClient.getFairLock(trainingProgramGenLockName);
 		try {
 			lock.lock();
 			Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId);
 
 			if (existingProgram.isEmpty()) {
+				log.info("Program is empty");
 				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
 				if (result.isSuccess()) {
@@ -155,6 +153,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 					response = trainingProgrammeRepository.save(trainingProgramme);
 				}
 			} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
+				log.info("Profile updated");
+
 				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
 				if (result.isSuccess()) {
