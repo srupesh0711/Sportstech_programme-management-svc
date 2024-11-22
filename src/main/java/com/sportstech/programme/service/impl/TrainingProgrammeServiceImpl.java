@@ -17,6 +17,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestTemplate;
 
 import com.sportstech.config.request.filter.SptRsqlArgs;
@@ -122,10 +123,10 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 		});
 	}
 
+	@Transactional
 	@Override
 	public TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO requestDTO) {
 		TrainingProgramme response = null;
-
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
 		String language = AuthUtil.getUserPrincipal().getLanguage();
 
@@ -137,27 +138,22 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 			if (result.isSuccess()) {
 				TrainingProgramme trainingProgramme = result.getData();
-
 				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
 						.cancelledCount(0L).build();
 
 				trainingProgramme.setAnalytics(analytics);
-
 				response = trainingProgrammeRepository.save(trainingProgramme);
 			}
 		} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
-			trainingProgrammeRepository.delete(existingProgram.get());
-
 			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
 			if (result.isSuccess()) {
 				TrainingProgramme newTrainingProgramme = result.getData();
-
 				TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L)
 						.cancelledCount(0L).build();
 
 				newTrainingProgramme.setAnalytics(analytics);
-
+				trainingProgrammeRepository.delete(existingProgram.get());
 				response = trainingProgrammeRepository.save(newTrainingProgramme);
 			}
 		}
