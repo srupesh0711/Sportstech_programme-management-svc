@@ -146,13 +146,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 				response = trainingProgrammeRepository.save(trainingProgramme);
 			}
 		} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
-			TrainingProgramme programToUpdate = existingProgram.get();
-
-			if ("NEW".equals(programToUpdate.getStatus())) {
-				programToUpdate.setPublished(false);
-			}
-
-			trainingProgrammeRepository.save(programToUpdate);
+			trainingProgrammeRepository.delete(existingProgram.get());
 
 			AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
