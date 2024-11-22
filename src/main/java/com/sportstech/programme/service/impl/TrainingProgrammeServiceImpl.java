@@ -139,10 +139,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 				.append(userId).toString();
 
 		RLock lock = redis.getFairLock(trainingProgramGenLockName);
-		lock.lock();
 		try {
-			Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId,
-					language);
+			lock.lock();
+			Optional<TrainingProgramme> existingProgram = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId);
 
 			if (existingProgram.isEmpty()) {
 				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
@@ -155,31 +154,28 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 					trainingProgramme.setAnalytics(analytics);
 					response = trainingProgrammeRepository.save(trainingProgramme);
 				}
-				return response;
-			}
-
-			if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
+			} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
 				AiTrainingProgramDTO result = invokeTrainingProgramAPI();
 
 				if (result.isSuccess()) {
+					trainingProgrammeRepository.delete(existingProgram.get());
+
 					TrainingProgramme newTrainingProgramme = result.getData();
 					TrainingProgrammeAnalytics analytics = TrainingProgrammeAnalytics.builder().startedCount(0L)
 							.completedCount(0L).cancelledCount(0L).build();
 
 					newTrainingProgramme.setAnalytics(analytics);
 
-					trainingProgrammeRepository.delete(existingProgram.get());
 					response = trainingProgrammeRepository.save(newTrainingProgramme);
 				}
 			}
-
-			return response;
 		} catch (Exception e) {
 			log.error("Exception occurred during adding or updating the training program", e);
 			throw new RuntimeException("Error occurred while processing the training program", e);
 		} finally {
 			lock.unlock();
 		}
+		return response;
 	}
 
 	private AiTrainingProgramDTO invokeTrainingProgramAPI() {

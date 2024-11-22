@@ -22,9 +22,8 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 	@Query(value = "SELECT * FROM training_programme WHERE published=true  ORDER BY created_date asc limit 1;", nativeQuery = true)
 	Optional<TrainingProgramme> getTrainingProgrammeRecommendation();
 
-	@Query(value = "SELECT * FROM training_programme WHERE status = 'NEW' AND user_id = :userId AND published = TRUE AND type = 'AI-RECOMMENDED' AND language = :language ORDER BY id asc limit 1;", nativeQuery = true)
-	Optional<TrainingProgramme> checkAvailAiTrainingProgram(@Param("userId") Long userId,
-			@Param("language") String language);
+	@Query(value = "SELECT * FROM training_programme WHERE status = 'NEW' AND user_id = :userId AND published = TRUE AND type = 'AI-RECOMMENDED' ORDER BY id asc limit 1;", nativeQuery = true)
+	Optional<TrainingProgramme> checkAvailAiTrainingProgram(@Param("userId") Long userId);
 
 	@Query(value = "SELECT DISTINCT ON (tp.id) " 
       + "   tp.* " 
