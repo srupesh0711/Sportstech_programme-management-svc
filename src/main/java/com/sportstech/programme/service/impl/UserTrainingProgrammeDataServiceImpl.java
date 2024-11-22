@@ -334,25 +334,29 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		aiTrainingProgramme = trainingProgrammeRepository.findAll(aiSpec, args.getPageable());
 
+		Specification<TrainingProgramme> aiType = (root, query, builder) -> builder.isNull(root.get("type"));
 		if (Objects.nonNull(activeTrainingProgramme)) {
 			populateStats(activeTrainingProgramme);
 			Specification<TrainingProgramme> withoutActive = (root, query, builder) -> builder.notEqual(root.get("id"),
 					activeTrainingProgramme.getTrainingProgrammeId());
+
 			if (StringUtils.isNotBlank(args.getSearch())) {
 				trainingProgramme = trainingProgrammeRepository.findAll(
-						isPublished.and(withoutActive).and((Specification<TrainingProgramme>) args.getSpec()), args.getPageable());
+						isPublished.and(withoutActive).and(aiType).and((Specification<TrainingProgramme>) args.getSpec()),
+						args.getPageable());
 			} else {
-				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(withoutActive), args.getPageable());
+				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(withoutActive).and(aiType),
+						args.getPageable());
 			}
 		} else {
 			if (StringUtils.isNotBlank(args.getSearch())) {
 				trainingProgramme = trainingProgrammeRepository
 						.findAll(isPublished.and((Specification<TrainingProgramme>) args.getSpec()), args.getPageable());
 			} else {
-				trainingProgramme = trainingProgrammeRepository.findAll(isPublished, args.getPageable());
+				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(aiType), args.getPageable());
 			}
-
 		}
+
 		return TrainingProgrammeListMobileDTO.builder().activeProgramme(activeTrainingProgramme)
 				.trainingProgrammes(trainingProgramme).aiTrainingProgrammes(aiTrainingProgramme).build();
 	}
