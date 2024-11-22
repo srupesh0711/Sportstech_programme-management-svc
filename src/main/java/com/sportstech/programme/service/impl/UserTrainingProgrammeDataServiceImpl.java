@@ -321,20 +321,11 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		// Combine Specifications
 		Specification<TrainingProgramme> isPublished = (root, query, builder) -> builder.equal(root.get("published"), true);
-		Specification<TrainingProgramme> type = (root, query, builder) -> builder.equal(root.get("type"), "AI-RECOMMENDED");
-		Specification<TrainingProgramme> user = (root, query, builder) -> builder.equal(root.get("userId"), userId);
+		Specification<TrainingProgramme> typeIsAi = (root, query, builder) -> builder.equal(root.get("type"),
+				"AI-RECOMMENDED");
+		Specification<TrainingProgramme> typeIsNormal = (root, query, builder) -> builder.isNull(root.get("type"));
+		Specification<TrainingProgramme> forUserId = (root, query, builder) -> builder.equal(root.get("userId"), userId);
 
-		Specification<TrainingProgramme> aiSpec = isPublished.and(type).and(user);
-
-		// Add search filter if present
-		if (StringUtils.isNotBlank(args.getSearch())) {
-			Specification<TrainingProgramme> searchSpec = (Specification<TrainingProgramme>) args.getSpec();
-			aiSpec = aiSpec.and(searchSpec);
-		}
-
-		aiTrainingProgramme = trainingProgrammeRepository.findAll(aiSpec, args.getPageable());
-
-		Specification<TrainingProgramme> aiType = (root, query, builder) -> builder.isNull(root.get("type"));
 		if (Objects.nonNull(activeTrainingProgramme)) {
 			populateStats(activeTrainingProgramme);
 			Specification<TrainingProgramme> withoutActive = (root, query, builder) -> builder.notEqual(root.get("id"),
@@ -342,18 +333,31 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 			if (StringUtils.isNotBlank(args.getSearch())) {
 				trainingProgramme = trainingProgrammeRepository.findAll(
-						isPublished.and(withoutActive).and(aiType).and((Specification<TrainingProgramme>) args.getSpec()),
+						isPublished.and(withoutActive).and(typeIsNormal).and((Specification<TrainingProgramme>) args.getSpec()),
 						args.getPageable());
+
+				aiTrainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(withoutActive).and(typeIsAi)
+						.and(forUserId).and((Specification<TrainingProgramme>) args.getSpec()), args.getPageable());
 			} else {
-				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(withoutActive).and(aiType),
+				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(withoutActive).and(typeIsNormal),
 						args.getPageable());
+
+				aiTrainingProgramme = trainingProgrammeRepository
+						.findAll(isPublished.and(withoutActive).and(typeIsAi).and(forUserId), args.getPageable());
 			}
 		} else {
 			if (StringUtils.isNotBlank(args.getSearch())) {
-				trainingProgramme = trainingProgrammeRepository
-						.findAll(isPublished.and((Specification<TrainingProgramme>) args.getSpec()), args.getPageable());
+				trainingProgramme = trainingProgrammeRepository.findAll(
+						isPublished.and(typeIsNormal).and((Specification<TrainingProgramme>) args.getSpec()), args.getPageable());
+
+				aiTrainingProgramme = trainingProgrammeRepository.findAll(
+						isPublished.and(typeIsAi).and(forUserId).and((Specification<TrainingProgramme>) args.getSpec()),
+						args.getPageable());
 			} else {
-				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(aiType), args.getPageable());
+				trainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(typeIsNormal), args.getPageable());
+
+				aiTrainingProgramme = trainingProgrammeRepository.findAll(isPublished.and(typeIsAi).and(forUserId),
+						args.getPageable());
 			}
 		}
 
