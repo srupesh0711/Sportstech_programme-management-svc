@@ -124,6 +124,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Override
 	public TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO requestDTO) {
+		TrainingProgramme response = null;
+
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
 		String language = AuthUtil.getUserPrincipal().getLanguage();
 
@@ -141,11 +143,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 				trainingProgramme.setAnalytics(analytics);
 
-				return trainingProgrammeRepository.save(trainingProgramme);
+				response = trainingProgrammeRepository.save(trainingProgramme);
 			}
-		}
-
-		if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
+		} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
 			TrainingProgramme programToUpdate = existingProgram.get();
 
 			if ("NEW".equals(programToUpdate.getStatus())) {
@@ -164,11 +164,11 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 				newTrainingProgramme.setAnalytics(analytics);
 
-				return trainingProgrammeRepository.save(newTrainingProgramme);
+				response = trainingProgrammeRepository.save(newTrainingProgramme);
 			}
 		}
 
-		return null;
+		return response;
 	}
 
 	private AiTrainingProgramDTO invokeTrainingProgramAPI() {
