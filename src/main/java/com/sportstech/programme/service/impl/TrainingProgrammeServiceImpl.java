@@ -150,6 +150,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 							.completedCount(0L).cancelledCount(0L).build();
 
 					trainingProgramme.setAnalytics(analytics);
+					trainingProgramme.setContentAccessLevel((long) 1);
+					trainingProgramme.setContentAccessTypes(List.of("STLPLUS"));
 					response = trainingProgrammeRepository.save(trainingProgramme);
 				}
 			} else if ("UPDATE_PROFILE".equals(requestDTO.getType())) {
@@ -165,7 +167,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 							.completedCount(0L).cancelledCount(0L).build();
 
 					newTrainingProgramme.setAnalytics(analytics);
-
+					newTrainingProgramme.setContentAccessLevel((long) 1);
+					newTrainingProgramme.setContentAccessTypes(List.of("STLPLUS"));
 					response = trainingProgrammeRepository.save(newTrainingProgramme);
 				}
 			}
