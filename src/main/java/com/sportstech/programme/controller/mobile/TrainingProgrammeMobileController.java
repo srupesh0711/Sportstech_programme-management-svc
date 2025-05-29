@@ -1,5 +1,7 @@
 package com.sportstech.programme.controller.mobile;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -54,7 +56,7 @@ public class TrainingProgrammeMobileController {
 	}
 
 	@GetMapping(value = { "/training/active/", "/training/active" })
-	@JsonView(value = { Views.AppDetailed.class })
+	@JsonView(value = { Views.AppDetailedWithoutNested.class })
 	public ResponseEntity<MobileResponseData<UserTrainingProgramme>> getOneTrainingProgrammeDetails() {
 		return Response
 				.standardMobile(
@@ -86,7 +88,7 @@ public class TrainingProgrammeMobileController {
 
 	@PostMapping(value = { "/add/", "/add" })
 	@JsonView(value = { Views.AppSummarized.class })
-	public ResponseEntity<MobileResponseData<TrainingProgramme>> addTrainingProgrammeRecommendation(
+	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendation(
 			@RequestBody RecommendationTrainingRequestDTO type) {
 		return Response
 				.standardMobile(
@@ -105,6 +107,17 @@ public class TrainingProgrammeMobileController {
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
 						HttpStatus.OK, programmeService.getCompletedTrainingProgramme(language, title, args));
+	}
+
+	@GetMapping(value = { "/recommendation/onboarding/", "/recommendation/onboarding" })
+	@JsonView(Views.AppSummarized.class)
+	public ResponseEntity<StandardResponseData<List<TrainingProgramme>>> getOnboardingTrainingProgrammeRecommendation(
+			@SptRsql(TrainingProgramme.class) SptRsqlArgs args) {
+		return Response
+				.standard(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.getOnboardingTrainingProgrammeRecommendation());
 	}
 
 }

@@ -27,8 +27,10 @@ public interface TrainingProgrammeService {
 
 	TrainingProgramme getTrainingProgrammeRecommendation();
 
-	TrainingProgramme addTrainingProgram(RecommendationTrainingRequestDTO type);
+	List<TrainingProgramme> addTrainingProgram(RecommendationTrainingRequestDTO type);
 
 	Page<TrainingProgramme> getCompletedTrainingProgramme(String language, String title, SptRsqlArgs args);
+
+	List<TrainingProgramme> getOnboardingTrainingProgrammeRecommendation();
 
 }
