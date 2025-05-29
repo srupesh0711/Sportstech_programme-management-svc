@@ -1,5 +1,7 @@
 package com.sportstech.programme.controller.dto;
 
+import java.util.List;
+
 import com.sportstech.model.programme.TrainingProgramme;
 
 import lombok.AllArgsConstructor;
@@ -15,6 +17,6 @@ public class AiTrainingProgramDTO {
 
 	private boolean success;
 
-	private TrainingProgramme data;
+	private List<TrainingProgramme> data;
 
 }
