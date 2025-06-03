@@ -143,16 +143,21 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		setNextActiveTimeslot();
 
-		// TODO: Start User Inactive Schedule
-		notificationUtil.scheduleUserInactiveNotification(userTrainingProgrammeData);
-
-		notificationUtil.sendProgramStartedNotification(userTrainingProgrammeData.getId());
-
 		if ("NEW".equals(trainingProgramme.getStatus()) && "AI-RECOMMENDED".equals(trainingProgramme.getType())) {
 			trainingProgramme.setStatus("ACTIVE");
 		}
 		trainingProgramme.getAnalytics().setStartedCount(trainingProgramme.getAnalytics().getStartedCount() + 1);
 		trainingProgrammeRepository.save(trainingProgramme);
+
+		// TODO: Start User Inactive Schedule
+		notificationUtil.scheduleUserInactiveNotification(userTrainingProgrammeData);
+
+		try {
+			notificationUtil.sendProgramStartedNotification(userTrainingProgrammeData.getId());
+		} catch (Exception e) {
+			log.error("Could not send programme started notification for user training programme",
+					userTrainingProgrammeData.getId());
+		}
 
 		return getOne(userTrainingProgrammeData.getId());
 	}
