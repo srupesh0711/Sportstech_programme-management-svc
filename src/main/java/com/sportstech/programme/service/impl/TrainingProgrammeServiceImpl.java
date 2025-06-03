@@ -126,38 +126,40 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Override
 	public List<TrainingProgramme> getOnboardingTrainingProgrammeRecommendation() {
-		Long userId = AuthUtil.getUserPrincipal().getUserId();
+	    Long userId = AuthUtil.getUserPrincipal().getUserId();
 
-		// Get AI-generated and available training programmes
-		List<TrainingProgramme> aiProgrammes = trainingProgrammeRepository.getAvailAiTrainingProgram(userId);
-		List<Long> programmesIds = trainingProgrammeRepository.getAvailTrainingProgrammeIds(userId);
-		List<TrainingProgramme> programmes = trainingProgrammeRepository.getAvailTrainingProgramme(programmesIds);
+	    // Get AI-generated and available training programmes
+	    List<TrainingProgramme> aiProgrammes = trainingProgrammeRepository.getAvailAiTrainingProgram(userId);
+	    List<Long> programmesIds = trainingProgrammeRepository.getAvailTrainingProgrammeIds(userId);
+	    List<TrainingProgramme> programmes = trainingProgrammeRepository.getAvailTrainingProgramme(programmesIds);
 
-		// Combine both lists, avoiding duplicates by ID
-		List<TrainingProgramme> combined = new ArrayList<>();
-		Set<Long> seenIds = new HashSet<>();
+	    // Combine both lists, avoiding duplicates by ID
+	    List<TrainingProgramme> combined = new ArrayList<>();
+	    Set<Long> seenIds = new HashSet<>();
 
-		if (aiProgrammes != null) {
-			for (TrainingProgramme tp : aiProgrammes) {
-				if (seenIds.add(tp.getId())) {
-					combined.add(tp);
-				}
-			}
-		}
+	    // First add 'programmes' (preferred)
+	    if (programmes != null) {
+	        for (TrainingProgramme tp : programmes) {
+	            if (seenIds.add(tp.getId())) {
+	                combined.add(tp);
+	            }
+	        }
+	    }
 
-		if (programmes != null) {
-			for (TrainingProgramme tp : programmes) {
-				if (seenIds.add(tp.getId())) {
-					combined.add(tp);
-				}
-			}
-		}
+	    // Then add 'aiProgrammes'
+	    if (aiProgrammes != null) {
+	        for (TrainingProgramme tp : aiProgrammes) {
+	            if (seenIds.add(tp.getId())) {
+	                combined.add(tp);
+	            }
+	        }
+	    }
 
-		if (combined.isEmpty()) {
-			throw new ResourceNotFoundException("Unable to find training programme");
-		}
+	    if (combined.isEmpty()) {
+	        throw new ResourceNotFoundException("Unable to find training programme");
+	    }
 
-		return combined;
+	    return combined;
 	}
 
 	private TrainingProgramme getTrainingProgramme(Long id) {
