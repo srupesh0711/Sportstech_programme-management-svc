@@ -328,7 +328,8 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		Specification<TrainingProgramme> isPublished = (root, query, builder) -> builder.equal(root.get("published"), true);
 		Specification<TrainingProgramme> typeIsAi = (root, query, builder) -> builder.equal(root.get("type"),
 				"AI-RECOMMENDED");
-		Specification<TrainingProgramme> typeIsNormal = (root, query, builder) -> builder.isNull(root.get("type"));
+		Specification<TrainingProgramme> typeIsNormal = (root, query, builder) -> builder.equal(root.get("type"),
+				"NORMAL");
 		Specification<TrainingProgramme> forUserId = (root, query, builder) -> builder.equal(root.get("userId"), userId);
 
 		if (Objects.nonNull(activeTrainingProgramme)) {
