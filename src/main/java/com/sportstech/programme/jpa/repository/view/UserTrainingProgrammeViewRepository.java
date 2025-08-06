@@ -3,14 +3,11 @@ package com.sportstech.programme.jpa.repository.view;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 
 import com.sportstech.config.jpa.repository.SportstechRepository;
-import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
 import com.sportstech.programme.controller.dto.DeviceTokenDTO;
 
@@ -30,5 +27,8 @@ public interface UserTrainingProgrammeViewRepository extends SportstechRepositor
 			+ "WHERE t2.rn = 1 and t1.user_id=:userId\r\n" + "AND t2.token != '' \r\n"
 			+ "AND t2.token IS NOT NULL", nativeQuery = true)
 	List<DeviceTokenDTO> getDeviceTokenDetails(@Param("userId") Long userId);
+
+	@Query(value = "SELECT (email IS NULL OR TRIM(email) = '') FROM users WHERE id = :userId", nativeQuery = true)
+	Boolean checkIfEmailDoesNotExist(@Param("userId") Long userId);
 
 }

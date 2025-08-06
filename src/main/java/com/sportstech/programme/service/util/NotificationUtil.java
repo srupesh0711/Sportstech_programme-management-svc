@@ -104,16 +104,23 @@ public class NotificationUtil {
 	private UserTrainingProgrammeViewRepository trainingProgrammeViewRepository;
 
 	public void sendProgramStartedNotification(Long userTrainingProgrammeId) {
-		sendEmail(userTrainingProgrammeId, programStartedEmailTemplateKeyEnglish, programStartedEmailTemplateKeyGerman);
+		if (!emailDoesNotExist()) {
+			sendEmail(userTrainingProgrammeId, programStartedEmailTemplateKeyEnglish, programStartedEmailTemplateKeyGerman);
+		}
 	}
 
 	public void sendProgramCompletedNotification(Long userTrainingProgrammeId) {
-		sendEmail(userTrainingProgrammeId, programCompletedEmailTemplateKeyEnglish, programCompletedEmailTemplateKeyGerman);
+		if (!emailDoesNotExist()) {
+			sendEmail(userTrainingProgrammeId, programCompletedEmailTemplateKeyEnglish,
+					programCompletedEmailTemplateKeyGerman);
+		}
 	}
 
 	public void sendProgramWeekCompletedNotification(Long userTrainingProgrammeId) {
-		sendEmail(userTrainingProgrammeId, programWeekCompletedEmailTemplateKeyEnglish,
-				programWeekCompletedEmailTemplateKeyGerman);
+		if (!emailDoesNotExist()) {
+			sendEmail(userTrainingProgrammeId, programWeekCompletedEmailTemplateKeyEnglish,
+					programWeekCompletedEmailTemplateKeyGerman);
+		}
 	}
 
 	private void sendEmail(Long userTrainingProgrammeId, String englishKey, String germanKey) {
@@ -286,6 +293,11 @@ public class NotificationUtil {
 
 			schedulerUtils.scheduleJob(jobInfo);
 		}
+	}
+
+	private boolean emailDoesNotExist() {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		return trainingProgrammeViewRepository.checkIfEmailDoesNotExist(userId);
 	}
 
 }
