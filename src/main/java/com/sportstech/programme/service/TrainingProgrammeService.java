@@ -33,4 +33,6 @@ public interface TrainingProgrammeService {
 
 	List<TrainingProgramme> getOnboardingTrainingProgrammeRecommendation();
 
+	List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO type);
+
 }
