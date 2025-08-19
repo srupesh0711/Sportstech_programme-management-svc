@@ -47,6 +47,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Value("${app.training.program.url}")
 	private String TRAINING_PROGRAM_API;
+	
+	@Value("${app.training.program.url.v2}")
+	private String TRAINING_PROGRAM_API_v2;
 
 	@Autowired
 	private RestTemplate restTemplate;
@@ -261,5 +264,80 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 		return completedTrainingProgramme;
 	}
+	
+	public List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO requestDTO) {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
+		RLock lock = redisClient.getFairLock(lockName);
+
+		List<TrainingProgramme> saved = new ArrayList<>();
+
+		lock.lock();
+		try {
+			boolean hasExisting = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId).isPresent();
+
+			if (!hasExisting || "UPDATE_PROFILE".equals(requestDTO.getType())) {
+				if (hasExisting) {
+					// delete *all* old programmes for this user
+					trainingProgrammeRepository.findByUserId(userId).forEach(trainingProgrammeRepository::delete);
+					log.info("Deleted existing programmes for update");
+				}
+
+				AiTrainingProgramDTO result = invokeTrainingProgramAPIv2();
+				if (result.isSuccess()) {
+					for (TrainingProgramme tp : result.getData()) {
+						// initialize analytics & access
+						tp.setAnalytics(
+								TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L).cancelledCount(0L).build());
+						tp.setContentAccessLevel(1L);
+						tp.setContentAccessTypes(List.of("STLPLUS"));
+						// persist and collect
+						saved.add(trainingProgrammeRepository.save(tp));
+					}
+				}
+			} else {
+				log.info("Existing programme(s) found and no UPDATE_PROFILE requested; skipping generation");
+			}
+		} catch (Exception e) {
+			log.error("Exception during add/update of training programmes", e);
+			throw new RuntimeException("Error processing training programmes", e);
+		} finally {
+			lock.unlock();
+		}
+
+		return saved;
+	}
+
+	private AiTrainingProgramDTO invokeTrainingProgramAPIv2() {
+		try {
+			AiTrainingProgramUserDTO userDto = new AiTrainingProgramUserDTO();
+			userDto.setUserId(AuthUtil.getUserPrincipal().getUserId());
+			userDto.setPreferredLanguage(AuthUtil.getUserPrincipal().getLanguage());
+
+			String token = AuthUtil.getUserPrincipal().getJwtToken();
+
+			HttpHeaders headers = new HttpHeaders();
+			headers.setContentType(MediaType.APPLICATION_JSON);
+			headers.setBearerAuth(token);
+			headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+
+			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
+
+			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API_v2,
+					HttpMethod.POST, request, new ParameterizedTypeReference<>() {});
+
+			if (response.getStatusCode().is2xxSuccessful()) {
+				return response.getBody();
+			} else {
+				log.error("API CALL FAILED: {} – body={}", response.getStatusCode(), response.getBody());
+				return new AiTrainingProgramDTO(); // will default success=false
+			}
+		} catch (Exception e) {
+			log.error("Error while invoking Training Program API", e);
+			throw e;
+		}
+	}	
+
+	
 
 }

@@ -119,5 +119,16 @@ public class TrainingProgrammeMobileController {
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
 						HttpStatus.OK, programmeService.getOnboardingTrainingProgrammeRecommendation());
 	}
+	
+	@PostMapping(value = { "/add/v2/", "/add/v2" })
+	@JsonView(value = { Views.AppSummarized.class })
+	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendationv2(
+			@RequestBody RecommendationTrainingRequestDTO type) {
+		return Response
+				.standardMobile(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.addTrainingProgramv2(type), null);
+	}
 
 }
