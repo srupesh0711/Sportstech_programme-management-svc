@@ -42,6 +42,7 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 	        ON cpes.user_preference_id = u.user_preference_id
 	    WHERE tp_eq.equipment_subcategory_id = cpes.equipment_subcategory_id
 	      AND tp.type = 'NORMAL'
+	      AND tp.discontinued = false
 	      AND cp.fitness_level = tp.level
 	    """, nativeQuery = true)
 	List<Long> getAvailTrainingProgrammeIds(@Param("userId") Long userId);
