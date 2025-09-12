@@ -57,6 +57,7 @@ import com.sportstech.programme.jpa.repository.dto.UserTimeSlotDataDTO;
 import com.sportstech.programme.jpa.repository.view.UserTrainingProgrammeViewRepository;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
 import com.sportstech.programme.service.util.NotificationUtil;
+import com.sportstech.programme.service.util.TrainingProgrammeUtil;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -90,6 +91,9 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 	@Autowired
 	private AuthUtil authUtil;
+
+	@Autowired
+	private TrainingProgrammeUtil trainingProgrammeUtil;
 
 	@Autowired
 	private SystemMessageHandler systemMessageHandler;
@@ -182,7 +186,18 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 		// TODO: Delete User Inactive Schedule
 		notificationUtil.deleteInactiveNotificationSchedule(userTrainingProgrammeData);
-
+		// TODO: if the type = AI-RECOMMENDED, invoke add training programme method
+		String type = userTrainingProgrammeData.getProgramme().getType();
+		if (type.equalsIgnoreCase("AI-RECOMMENDED")) {
+			try {
+				trainingProgrammeUtil.processAndSaveTrainingPrograms();
+			} catch (Exception e) {
+				log.error("Exception during add/update of training programmes", e);
+				throw new RuntimeException("Error processing training programmes", e);
+			}
+		} else {
+			log.info("skipping generation");
+		}
 		return getOne(userTrainingProgrammeData.getId());
 	}
 
@@ -328,8 +343,7 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		Specification<TrainingProgramme> isPublished = (root, query, builder) -> builder.equal(root.get("published"), true);
 		Specification<TrainingProgramme> typeIsAi = (root, query, builder) -> builder.equal(root.get("type"),
 				"AI-RECOMMENDED");
-		Specification<TrainingProgramme> typeIsNormal = (root, query, builder) -> builder.equal(root.get("type"),
-				"NORMAL");
+		Specification<TrainingProgramme> typeIsNormal = (root, query, builder) -> builder.equal(root.get("type"), "NORMAL");
 		Specification<TrainingProgramme> forUserId = (root, query, builder) -> builder.equal(root.get("userId"), userId);
 
 		if (Objects.nonNull(activeTrainingProgramme)) {
