@@ -35,4 +35,6 @@ public interface TrainingProgrammeService {
 
 	List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO type);
 
+	List<TrainingProgramme> addTrainingProgramReplace(String type, Long userId);
+
 }

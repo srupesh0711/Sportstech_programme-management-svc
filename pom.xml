@@ -19,6 +19,7 @@
 		<programme-model-library.version>0.0.12</programme-model-library.version>
 		<communication-model-library.version>0.0.18</communication-model-library.version>
 		<common-utils.version>0.0.20</common-utils.version>
+		<user-model-library.version>0.0.28</user-model-library.version>
 	</properties>
 	<dependencies>
 		<dependency>

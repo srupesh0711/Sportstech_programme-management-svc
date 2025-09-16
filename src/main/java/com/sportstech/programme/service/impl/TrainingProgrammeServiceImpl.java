@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 import java.util.Set;
 import java.util.HashSet;
+import java.util.concurrent.TimeUnit;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.apache.commons.lang3.StringUtils;
@@ -23,21 +24,27 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestTemplate;
-
+import com.sportstech.config.response.MobileResponseData;
+import com.sportstech.programme.service.util.AuthJwtUtil;
 import com.sportstech.config.request.filter.SptRsqlArgs;
 import com.sportstech.config.util.AuthUtil;
 import com.sportstech.config.util.RestUtil;
+import com.sportstech.config.dto.UserPrincipal;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.TrainingProgrammeAnalytics;
 import com.sportstech.model.programme.data.UserTrainingProgrammeData;
+import com.sportstech.model.user.User;
 import com.sportstech.programme.controller.dto.AiTrainingProgramDTO;
 import com.sportstech.programme.controller.dto.AiTrainingProgramUserDTO;
 import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListAnalyticsDTO;
 import com.sportstech.programme.controller.dto.UpdateMultipleDTO;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
+import com.sportstech.programme.jpa.repository.UserRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
 import com.sportstech.programme.service.TrainingProgrammeService;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -47,7 +54,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Value("${app.training.program.url}")
 	private String TRAINING_PROGRAM_API;
-	
+
 	@Value("${app.training.program.url.v2}")
 	private String TRAINING_PROGRAM_API_v2;
 
@@ -56,6 +63,12 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Autowired
 	private TrainingProgrammeRepository trainingProgrammeRepository;
+
+	@Autowired
+	private UserRepository userRepository;
+
+	@Autowired
+	private AuthJwtUtil jwtUtil;
 
 	@Autowired
 	private UserTrainingProgrammeDataRepository userTrainingProgrammeDataRepository;
@@ -129,40 +142,40 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Override
 	public List<TrainingProgramme> getOnboardingTrainingProgrammeRecommendation() {
-	    Long userId = AuthUtil.getUserPrincipal().getUserId();
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
 
-	    // Get AI-generated and available training programmes
-	    List<TrainingProgramme> aiProgrammes = trainingProgrammeRepository.getAvailAiTrainingProgram(userId);
-	    List<Long> programmesIds = trainingProgrammeRepository.getAvailTrainingProgrammeIds(userId);
-	    List<TrainingProgramme> programmes = trainingProgrammeRepository.getAvailTrainingProgramme(programmesIds);
+		// Get AI-generated and available training programmes
+		List<TrainingProgramme> aiProgrammes = trainingProgrammeRepository.getAvailAiTrainingProgram(userId);
+		List<Long> programmesIds = trainingProgrammeRepository.getAvailTrainingProgrammeIds(userId);
+		List<TrainingProgramme> programmes = trainingProgrammeRepository.getAvailTrainingProgramme(programmesIds);
 
-	    // Combine both lists, avoiding duplicates by ID
-	    List<TrainingProgramme> combined = new ArrayList<>();
-	    Set<Long> seenIds = new HashSet<>();
+		// Combine both lists, avoiding duplicates by ID
+		List<TrainingProgramme> combined = new ArrayList<>();
+		Set<Long> seenIds = new HashSet<>();
 
-	    // First add 'programmes' (preferred)
-	    if (programmes != null) {
-	        for (TrainingProgramme tp : programmes) {
-	            if (seenIds.add(tp.getId())) {
-	                combined.add(tp);
-	            }
-	        }
-	    }
+		// First add 'programmes' (preferred)
+		if (programmes != null) {
+			for (TrainingProgramme tp : programmes) {
+				if (seenIds.add(tp.getId())) {
+					combined.add(tp);
+				}
+			}
+		}
 
-	    // Then add 'aiProgrammes'
-	    if (aiProgrammes != null) {
-	        for (TrainingProgramme tp : aiProgrammes) {
-	            if (seenIds.add(tp.getId())) {
-	                combined.add(tp);
-	            }
-	        }
-	    }
+		// Then add 'aiProgrammes'
+		if (aiProgrammes != null) {
+			for (TrainingProgramme tp : aiProgrammes) {
+				if (seenIds.add(tp.getId())) {
+					combined.add(tp);
+				}
+			}
+		}
 
-	    if (combined.isEmpty()) {
-	        throw new ResourceNotFoundException("Unable to find training programme");
-	    }
+		if (combined.isEmpty()) {
+			throw new ResourceNotFoundException("Unable to find training programme");
+		}
 
-	    return combined;
+		return combined;
 	}
 
 	private TrainingProgramme getTrainingProgramme(Long id) {
@@ -230,8 +243,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
 
-			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API,
-					HttpMethod.POST, request, new ParameterizedTypeReference<>() {});
+			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API, HttpMethod.POST,
+					request, new ParameterizedTypeReference<>() {});
 
 			if (response.getStatusCode().is2xxSuccessful()) {
 				return response.getBody();
@@ -243,7 +256,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 			log.error("Error while invoking Training Program API", e);
 			throw e;
 		}
-	}	
+	}
 
 	@Override
 	@SuppressWarnings("unchecked")
@@ -264,7 +277,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 		return completedTrainingProgramme;
 	}
-	
+
 	public List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO requestDTO) {
 		Long userId = AuthUtil.getUserPrincipal().getUserId();
 		String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
@@ -323,8 +336,8 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
 
-			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API_v2,
-					HttpMethod.POST, request, new ParameterizedTypeReference<>() {});
+			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API_v2, HttpMethod.POST,
+					request, new ParameterizedTypeReference<>() {});
 
 			if (response.getStatusCode().is2xxSuccessful()) {
 				return response.getBody();
@@ -336,8 +349,91 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 			log.error("Error while invoking Training Program API", e);
 			throw e;
 		}
-	}	
+	}
 
-	
+	@Override
+	public List<TrainingProgramme> addTrainingProgramReplace(String type, Long requestedUserId) {
+		if (requestedUserId == null) {
+			throw new IllegalArgumentException("userId must be provided in request body");
+		}
+
+		User user = userRepository.findById(requestedUserId).orElseThrow(() -> {
+			throw new ResourceNotFoundException("User not found with id:" + requestedUserId);
+		});
+
+		UserPrincipal userPayload = UserPrincipal.builder().userId(user.getId()).userName(user.getName())
+				.email(user.getEmail()).language(AuthUtil.getUserPrincipal().getLanguage())
+				.countryCode(AuthUtil.getUserPrincipal().getCountryCode()).authenticated(false).isAdminUser(false)
+				.timeZone(null).build();
+		
+		final String internalToken;
+
+		try {
+	    internalToken = jwtUtil.createInternalToken(userPayload);
+	  } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+	    log.error("Failed to create internal token for user {}", requestedUserId, e);
+	    throw new RuntimeException("Failed to create internal token", e);
+	  }
+
+		AuthUtil.setSecurityContext(internalToken);
+
+		String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + requestedUserId;
+		RLock lock = redisClient.getFairLock(lockName);
+		List<TrainingProgramme> saved = new ArrayList<>();
+
+		try {
+			boolean hasExisting = trainingProgrammeRepository.checkAvailAiTrainingProgram(requestedUserId).isPresent();
+
+			String language = AuthUtil.getUserPrincipal().getLanguage();
+			if (!hasExisting) {
+				AiTrainingProgramDTO result = invokeTrainingProgramAPIReplace(internalToken, language, requestedUserId);
+				if (result.isSuccess()) {
+						for (TrainingProgramme tp : result.getData()) {
+							tp.setAnalytics(
+									TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L).cancelledCount(0L).build());
+							tp.setContentAccessLevel(1L);
+							tp.setContentAccessTypes(List.of("STLPLUS"));
+							saved.add(trainingProgrammeRepository.save(tp));
+						}
+					}
+			}
+		} catch (Exception e) {
+			log.error("Exception during add/update of training programmes for user {}", requestedUserId, e);
+			throw new RuntimeException("Error processing training programmes", e);
+		} finally {
+			if (lock.isHeldByCurrentThread()) {
+				lock.unlock();
+			}
+		}
+		return saved;
+	}
+
+	private AiTrainingProgramDTO invokeTrainingProgramAPIReplace(String internalToken, String language, Long userId) {
+		try {
+			AiTrainingProgramUserDTO userDto = new AiTrainingProgramUserDTO();
+			userDto.setUserId(userId);
+			userDto.setPreferredLanguage(language);
+
+			HttpHeaders headers = new HttpHeaders();
+			headers.setContentType(MediaType.APPLICATION_JSON);
+			headers.setBearerAuth(internalToken);
+			headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+
+			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
+
+			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API, HttpMethod.POST,
+					request, new ParameterizedTypeReference<>() {});
+			
+			if (response.getStatusCode().is2xxSuccessful()) {
+				return response.getBody();
+			} else {
+				log.error("API CALL FAILED: {}\n{}", response.getStatusCode(), response.getBody());
+				throw new RuntimeException("Something went wrong while fetching training program");
+			}
+		} catch (Exception e) {
+			log.error("Error while invoking Training Program API", e);
+			throw e;
+		}
+	}
 
 }

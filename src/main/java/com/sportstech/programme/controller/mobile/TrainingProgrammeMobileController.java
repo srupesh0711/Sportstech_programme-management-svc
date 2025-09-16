@@ -27,6 +27,7 @@ import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
 import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
+import com.sportstech.programme.controller.dto.RecommendationTrainingReplaceRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
 import com.sportstech.programme.service.TrainingProgrammeService;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
@@ -119,7 +120,7 @@ public class TrainingProgrammeMobileController {
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
 						HttpStatus.OK, programmeService.getOnboardingTrainingProgrammeRecommendation());
 	}
-	
+
 	@PostMapping(value = { "/add/v2/", "/add/v2" })
 	@JsonView(value = { Views.AppSummarized.class })
 	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendationv2(
@@ -129,6 +130,17 @@ public class TrainingProgrammeMobileController {
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
 						HttpStatus.OK, programmeService.addTrainingProgramv2(type), null);
+	}
+
+	@PostMapping(value = { "/replace/", "/replace" })
+	@JsonView(value = { Views.AppSummarized.class })
+	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendation(
+			@RequestBody RecommendationTrainingReplaceRequestDTO requestBody) {
+		return Response
+				.standardMobile(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, programmeService.addTrainingProgramReplace(requestBody.getType(), requestBody.getUserId()), null);
 	}
 
 }
