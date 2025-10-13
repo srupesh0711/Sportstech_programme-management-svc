@@ -83,7 +83,7 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 	Page<TrainingProgramme> findCompletedProgram(@Param("userId") Long userId, @Param("language") List<String> language,
 			@Param("title") String title, Pageable pageable);
 
-	@Query(value = "SELECT * FROM training_programme WHERE user_id = :userId AND status = 'NEW'", nativeQuery = true)
+	@Query(value = "SELECT * FROM training_programme WHERE user_id = :userId AND status = 'NEW' AND type = 'AI-RECOMMENDED'", nativeQuery = true)
 	List<TrainingProgramme> findByUserId(@Param("userId") Long userId);
 
 }

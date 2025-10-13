@@ -278,77 +278,114 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 		return completedTrainingProgramme;
 	}
 
+	@Override
 	public List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO requestDTO) {
-		Long userId = AuthUtil.getUserPrincipal().getUserId();
-		String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
-		RLock lock = redisClient.getFairLock(lockName);
+	    Long userId = AuthUtil.getUserPrincipal().getUserId();
+	    String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
+	    RLock lock = redisClient.getFairLock(lockName);
 
-		List<TrainingProgramme> saved = new ArrayList<>();
+	    List<TrainingProgramme> saved = new ArrayList<>();
 
-		lock.lock();
-		try {
-			boolean hasExisting = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId).isPresent();
+	    lock.lock();
+	    try {
+	        boolean hasExisting = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId).isPresent();
 
-			if (!hasExisting || "UPDATE_PROFILE".equals(requestDTO.getType())) {
-				if (hasExisting) {
-					// delete *all* old programmes for this user
-					trainingProgrammeRepository.findByUserId(userId).forEach(trainingProgrammeRepository::delete);
-					log.info("Deleted existing programmes for update");
-				}
+	        if (!hasExisting || "UPDATE_PROFILE".equals(requestDTO.getType())) {
+	            if (hasExisting) {
+	                trainingProgrammeRepository.findByUserId(userId).forEach(trainingProgrammeRepository::delete);
+	                log.info("Deleted existing programmes for update");
+	            }
 
-				AiTrainingProgramDTO result = invokeTrainingProgramAPIv2();
-				if (result.isSuccess()) {
-					for (TrainingProgramme tp : result.getData()) {
-						// initialize analytics & access
-						tp.setAnalytics(
-								TrainingProgrammeAnalytics.builder().startedCount(0L).completedCount(0L).cancelledCount(0L).build());
-						tp.setContentAccessLevel(1L);
-						tp.setContentAccessTypes(List.of("STLPLUS"));
-						// persist and collect
-						saved.add(trainingProgrammeRepository.save(tp));
-					}
-				}
-			} else {
-				log.info("Existing programme(s) found and no UPDATE_PROFILE requested; skipping generation");
-			}
-		} catch (Exception e) {
-			log.error("Exception during add/update of training programmes", e);
-			throw new RuntimeException("Error processing training programmes", e);
-		} finally {
-			lock.unlock();
-		}
+	            AiTrainingProgramDTO result = invokeTrainingProgramAPIv2(requestDTO);
+	            if (result.isSuccess()) {
+	                for (TrainingProgramme tp : result.getData()) {
+	                    tp.setAnalytics(
+	                        TrainingProgrammeAnalytics.builder()
+	                            .startedCount(0L)
+	                            .completedCount(0L)
+	                            .cancelledCount(0L)
+	                            .build()
+	                    );
+	                    tp.setContentAccessLevel(1L);
+	                    tp.setContentAccessTypes(List.of("STLPLUS"));
+	                    saved.add(trainingProgrammeRepository.save(tp));
+	                }
+	            }
+	        }
+	    } catch (Exception e) {
+	        log.error("Exception during add/update of training programmes", e);
+	        throw new RuntimeException("Error processing training programmes", e);
+	    } finally {
+	        lock.unlock();
+	    }
 
-		return saved;
+	    return saved;
 	}
 
-	private AiTrainingProgramDTO invokeTrainingProgramAPIv2() {
-		try {
-			AiTrainingProgramUserDTO userDto = new AiTrainingProgramUserDTO();
-			userDto.setUserId(AuthUtil.getUserPrincipal().getUserId());
-			userDto.setPreferredLanguage(AuthUtil.getUserPrincipal().getLanguage());
+	private AiTrainingProgramDTO invokeTrainingProgramAPIv2(RecommendationTrainingRequestDTO requestDTO) {
+	    try {
+	        AiTrainingProgramUserDTO userDto = new AiTrainingProgramUserDTO();
+	        
+	        userDto.setUserId(AuthUtil.getUserPrincipal().getUserId());
+	        userDto.setPreferredLanguage(
+	            StringUtils.isNotBlank(requestDTO.getLanguage()) 
+	                ? requestDTO.getLanguage() 
+	                : AuthUtil.getUserPrincipal().getLanguage()
+	        );
+	        
+	        if (StringUtils.isNotBlank(requestDTO.getFitnessLevel())) {
+	            userDto.setFitnessLevel(requestDTO.getFitnessLevel());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getWorkoutDuration())) {
+	            userDto.setWorkoutDuration(requestDTO.getWorkoutDuration());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getEquipmentSubcatId())) {
+	            userDto.setEquipmentSubcatId(requestDTO.getEquipmentSubcatId());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getEquipmentCatId())) {
+	            userDto.setEquipmentCatId(requestDTO.getEquipmentCatId());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getGender())) {
+	            userDto.setGender(requestDTO.getGender());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getSupportedCategoryUser())) {
+	            userDto.setSupportedCategoryUser(requestDTO.getSupportedCategoryUser());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getFitnessGoal())) {
+	            userDto.setFitnessGoal(requestDTO.getFitnessGoal());
+	        }
+	        if (StringUtils.isNotBlank(requestDTO.getWorkoutPerWeek())) {
+	            userDto.setWorkoutPerWeek(requestDTO.getWorkoutPerWeek());
+	        }
 
-			String token = AuthUtil.getUserPrincipal().getJwtToken();
+	        String token = AuthUtil.getUserPrincipal().getJwtToken();
 
-			HttpHeaders headers = new HttpHeaders();
-			headers.setContentType(MediaType.APPLICATION_JSON);
-			headers.setBearerAuth(token);
-			headers.setAccept(List.of(MediaType.APPLICATION_JSON));
+	        HttpHeaders headers = new HttpHeaders();
+	        headers.setContentType(MediaType.APPLICATION_JSON);
+	        headers.setBearerAuth(token);
+	        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
-			HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
+	        HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
+	        
+	        log.info("Sending request to AI API: {}", userDto);
 
-			ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(TRAINING_PROGRAM_API_v2, HttpMethod.POST,
-					request, new ParameterizedTypeReference<>() {});
+	        ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(
+	            TRAINING_PROGRAM_API_v2,
+	            HttpMethod.POST,
+	            request,
+	            new ParameterizedTypeReference<AiTrainingProgramDTO>() {}
+	        );
 
-			if (response.getStatusCode().is2xxSuccessful()) {
-				return response.getBody();
-			} else {
-				log.error("API CALL FAILED: {} – body={}", response.getStatusCode(), response.getBody());
-				return new AiTrainingProgramDTO(); // will default success=false
-			}
-		} catch (Exception e) {
-			log.error("Error while invoking Training Program API", e);
-			throw e;
-		}
+	        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
+	            return response.getBody();
+	        } else {
+	            log.error("API CALL FAILED: status={} body={}", response.getStatusCode(), response.getBody());
+	            return new AiTrainingProgramDTO();
+	        }
+	    } catch (Exception e) {
+	        log.error("Error while invoking Training Program API", e);
+	        return new AiTrainingProgramDTO(); // Return empty instead of throwing
+	    }
 	}
 
 	@Override

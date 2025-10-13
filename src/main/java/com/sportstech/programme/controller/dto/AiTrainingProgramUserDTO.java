@@ -14,5 +14,21 @@ public class AiTrainingProgramUserDTO {
 	private Long userId;
 
 	private String preferredLanguage;
+	
+    private String fitnessLevel;
+        
+    private String workoutDuration;
+    
+    private String equipmentSubcatId;
+    
+    private String equipmentCatId;
+    
+    private String gender;
+    
+    private String supportedCategoryUser;
+    
+    private String fitnessGoal;
+    
+    private String workoutPerWeek;
 
 }
