@@ -283,40 +283,63 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	    Long userId = AuthUtil.getUserPrincipal().getUserId();
 	    String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
 	    RLock lock = redisClient.getFairLock(lockName);
-
 	    List<TrainingProgramme> saved = new ArrayList<>();
 
 	    lock.lock();
 	    try {
-	        boolean hasExisting = trainingProgrammeRepository.checkAvailAiTrainingProgram(userId).isPresent();
+	        boolean hasExisting = trainingProgrammeRepository
+	                .checkAvailAiTrainingProgram(userId)
+	                .isPresent();
 
-	        if (!hasExisting || "UPDATE_PROFILE".equals(requestDTO.getType())) {
-	            if (hasExisting) {
-	                trainingProgrammeRepository.findByUserId(userId).forEach(trainingProgrammeRepository::delete);
-	                log.info("Deleted existing programmes for update");
-	            }
+	        String requestType = requestDTO.getType();
+	        boolean shouldGenerate = false;
 
+	        if (!hasExisting) {
+	            shouldGenerate = true;
+	            log.info("No existing training programs found for user {}, generating new ones", userId);
+	        } else if ("UPDATE_PROFILE".equals(requestType)) {
+	            trainingProgrammeRepository.findByUserId(userId)
+	                    .forEach(trainingProgrammeRepository::delete);
+	            shouldGenerate = true;
+	            log.info("Profile updated for user {}, deleted existing programs and regenerating", userId);
+	        } else if ("AI-COACH".equals(requestType)) {
+	            shouldGenerate = true;
+	            log.info("AI-COACH request for user {}, deleted existing programs and regenerating", userId);
+	        } else {
+	            log.info("User {} already has training programs, skipping generation", userId);
+	        }
+	        if (shouldGenerate) {
 	            AiTrainingProgramDTO result = invokeTrainingProgramAPIv2(requestDTO);
-	            if (result.isSuccess()) {
+
+	            if (result.isSuccess() && result.getData() != null) {
 	                for (TrainingProgramme tp : result.getData()) {
 	                    tp.setAnalytics(
 	                        TrainingProgrammeAnalytics.builder()
-	                            .startedCount(0L)
-	                            .completedCount(0L)
-	                            .cancelledCount(0L)
-	                            .build()
+	                                .startedCount(0L)
+	                                .completedCount(0L)
+	                                .cancelledCount(0L)
+	                                .build()
 	                    );
 	                    tp.setContentAccessLevel(1L);
 	                    tp.setContentAccessTypes(List.of("STLPLUS"));
-	                    saved.add(trainingProgrammeRepository.save(tp));
+
+	                    TrainingProgramme savedProgramme = trainingProgrammeRepository.save(tp);
+	                    saved.add(savedProgramme);
+	                    log.debug("Saved training program {} for user {}", savedProgramme.getId(), userId);
 	                }
+	                log.info("Successfully generated and saved {} training programs for user {}",
+	                        saved.size(), userId);
+	            } else {
+	                log.warn("Training program generation failed or returned no data for user {}", userId);
 	            }
 	        }
 	    } catch (Exception e) {
-	        log.error("Exception during add/update of training programmes", e);
-	        throw new RuntimeException("Error processing training programmes", e);
+	        log.error("Exception during add/update of training programmes for user {}", userId, e);
+	        throw new RuntimeException("Error processing training programmes: " + e.getMessage(), e);
 	    } finally {
-	        lock.unlock();
+	        if (lock.isHeldByCurrentThread()) {
+	            lock.unlock();
+	        }
 	    }
 
 	    return saved;
@@ -325,14 +348,18 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	private AiTrainingProgramDTO invokeTrainingProgramAPIv2(RecommendationTrainingRequestDTO requestDTO) {
 	    try {
 	        AiTrainingProgramUserDTO userDto = new AiTrainingProgramUserDTO();
-	        
+
 	        userDto.setUserId(AuthUtil.getUserPrincipal().getUserId());
 	        userDto.setPreferredLanguage(
-	            StringUtils.isNotBlank(requestDTO.getLanguage()) 
-	                ? requestDTO.getLanguage() 
+	            StringUtils.isNotBlank(requestDTO.getLanguage())
+	                ? requestDTO.getLanguage()
 	                : AuthUtil.getUserPrincipal().getLanguage()
 	        );
-	        
+
+	        if ("AI-COACH".equals(requestDTO.getType())) {
+	            userDto.setType(requestDTO.getType());
+	        }
+
 	        if (StringUtils.isNotBlank(requestDTO.getFitnessLevel())) {
 	            userDto.setFitnessLevel(requestDTO.getFitnessLevel());
 	        }
@@ -366,7 +393,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	        headers.setAccept(List.of(MediaType.APPLICATION_JSON));
 
 	        HttpEntity<AiTrainingProgramUserDTO> request = new HttpEntity<>(userDto, headers);
-	        
+
 	        log.info("Sending request to AI API: {}", userDto);
 
 	        ResponseEntity<AiTrainingProgramDTO> response = restTemplate.exchange(
@@ -375,16 +402,15 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	            request,
 	            new ParameterizedTypeReference<AiTrainingProgramDTO>() {}
 	        );
-
 	        if (response.getStatusCode().is2xxSuccessful() && response.getBody() != null) {
 	            return response.getBody();
 	        } else {
-	            log.error("API CALL FAILED: status={} body={}", response.getStatusCode(), response.getBody());
+	            log.error("❌ API call failed: status={} body={}", response.getStatusCode(), response.getBody());
 	            return new AiTrainingProgramDTO();
 	        }
 	    } catch (Exception e) {
-	        log.error("Error while invoking Training Program API", e);
-	        return new AiTrainingProgramDTO(); // Return empty instead of throwing
+	        log.error("❌ Error while invoking Training Program API", e);
+	        return new AiTrainingProgramDTO();
 	    }
 	}
 
