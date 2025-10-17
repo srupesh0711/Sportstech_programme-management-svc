@@ -95,7 +95,7 @@ public class TrainingProgrammeMobileController {
 				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeService.addTrainingProgram(type), null);
+						HttpStatus.OK, programmeService.addTrainingProgramV2(type), null);
 	}
 
 	@GetMapping(value = { "/training/completed/", "/training/completed" })
@@ -121,6 +121,7 @@ public class TrainingProgrammeMobileController {
 						HttpStatus.OK, programmeService.getOnboardingTrainingProgrammeRecommendation());
 	}
 
+	// Test v2
 	@PostMapping(value = { "/add/v2/", "/add/v2" })
 	@JsonView(value = { Views.AppSummarized.class })
 	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendationv2(
@@ -129,7 +130,7 @@ public class TrainingProgrammeMobileController {
 				.standardMobile(
 						systemMessageHandler
 								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeService.addTrainingProgramv2(type), null);
+						HttpStatus.OK, programmeService.addTrainingProgramV2(type), null);
 	}
 
 	@PostMapping(value = { "/replace/", "/replace" })
