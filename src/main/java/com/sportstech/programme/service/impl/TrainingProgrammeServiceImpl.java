@@ -279,7 +279,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	}
 
 	@Override
-	public List<TrainingProgramme> addTrainingProgramv2(RecommendationTrainingRequestDTO requestDTO) {
+	public List<TrainingProgramme> addTrainingProgramV2(RecommendationTrainingRequestDTO requestDTO) {
 	    Long userId = AuthUtil.getUserPrincipal().getUserId();
 	    String lockName = "STL-AI-TRAININGPROGRAM-GENERATION-" + userId;
 	    RLock lock = redisClient.getFairLock(lockName);
