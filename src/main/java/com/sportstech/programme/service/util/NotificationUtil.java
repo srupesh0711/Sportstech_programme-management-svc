@@ -44,17 +44,26 @@ public class NotificationUtil {
 	@Value("${nofitication.email.programme.started.de}")
 	private String programStartedEmailTemplateKeyGerman;
 
+	@Value("${nofitication.email.programme.started.fr}")
+	private String programStartedEmailTemplateKeyFrench;
+
 	@Value("${nofitication.email.programme.week.completed.en}")
 	private String programWeekCompletedEmailTemplateKeyEnglish;
 
 	@Value("${nofitication.email.programme.week.completed.de}")
 	private String programWeekCompletedEmailTemplateKeyGerman;
 
+	@Value("${nofitication.email.programme.week.completed.fr}")
+	private String programWeekCompletedEmailTemplateKeyFrench;
+
 	@Value("${nofitication.email.programme.completed.en}")
 	private String programCompletedEmailTemplateKeyEnglish;
 
 	@Value("${nofitication.email.programme.completed.de}")
 	private String programCompletedEmailTemplateKeyGerman;
+
+	@Value("${nofitication.email.programme.completed.fr}")
+	private String programCompletedEmailTemplateKeyFrench;
 
 	@Value("${url.api.base}${url.api.deeplink.trainingprogramme}")
 	private String deeplinkTrainingProgramme;
@@ -76,17 +85,26 @@ public class NotificationUtil {
 	@Value("${notification.push.programme.week1.rest.en}")
 	private String week1RestDayTemplateKeyEn;
 
+	@Value("${notification.push.programme.week1.rest.fr}")
+	private String week1RestDayTemplateKeyFr;
+
 	@Value("${notification.push.programme.week2.rest.de}")
 	private String week2RestDayTemplateKeyDe;
 
 	@Value("${notification.push.programme.week2.rest.en}")
 	private String week2RestDayTemplateKeyEn;
 
+	@Value("${notification.push.programme.week2.rest.fr}")
+	private String week2RestDayTemplateKeyFr;
+
 	@Value("${notification.push.programme.user.inactive.de}")
 	private String userInactiveTemplateKeyDe;
 
 	@Value("${notification.push.programme.user.inactive.en}")
 	private String userInactiveTemplateKeyEn;
+
+	@Value("${notification.push.programme.user.inactive.fr}")
+	private String userInactiveTemplateKeyFr;
 
 	@Value("${training.program.user.inactive.schedule.days}")
 	private Long inactiveScheduleDays;
@@ -105,25 +123,29 @@ public class NotificationUtil {
 
 	public void sendProgramStartedNotification(Long userTrainingProgrammeId) {
 		if (!emailDoesNotExist()) {
-			sendEmail(userTrainingProgrammeId, programStartedEmailTemplateKeyEnglish, programStartedEmailTemplateKeyGerman);
+			Map<String, String> templateKeys = Map.of("en", programStartedEmailTemplateKeyEnglish, "de",
+					programStartedEmailTemplateKeyGerman, "fr", programStartedEmailTemplateKeyFrench);
+			sendEmail(userTrainingProgrammeId, templateKeys);
 		}
 	}
 
 	public void sendProgramCompletedNotification(Long userTrainingProgrammeId) {
 		if (!emailDoesNotExist()) {
-			sendEmail(userTrainingProgrammeId, programCompletedEmailTemplateKeyEnglish,
-					programCompletedEmailTemplateKeyGerman);
+			Map<String, String> templateKeys = Map.of("en", programCompletedEmailTemplateKeyEnglish, "de",
+					programCompletedEmailTemplateKeyGerman, "fr", programCompletedEmailTemplateKeyFrench);
+			sendEmail(userTrainingProgrammeId, templateKeys);
 		}
 	}
 
 	public void sendProgramWeekCompletedNotification(Long userTrainingProgrammeId) {
 		if (!emailDoesNotExist()) {
-			sendEmail(userTrainingProgrammeId, programWeekCompletedEmailTemplateKeyEnglish,
-					programWeekCompletedEmailTemplateKeyGerman);
+			Map<String, String> templateKeys = Map.of("en", programWeekCompletedEmailTemplateKeyEnglish, "de",
+					programWeekCompletedEmailTemplateKeyGerman, "fr", programWeekCompletedEmailTemplateKeyFrench);
+			sendEmail(userTrainingProgrammeId, templateKeys);
 		}
 	}
 
-	private void sendEmail(Long userTrainingProgrammeId, String englishKey, String germanKey) {
+	private void sendEmail(Long userTrainingProgrammeId, Map<String, String> templateKeysByLang) {
 		UserTrainingProgramme trainingProgramme = trainingProgrammeViewRepository.findById(userTrainingProgrammeId)
 				.orElseThrow(() -> {
 					throw new ResourceNotFoundException("Training Programme Data Not Found");
@@ -155,12 +177,11 @@ public class NotificationUtil {
 			bodyTokenMap.put("deeplinkRecipe", deeplinkRecipe);
 			bodyTokenMap.put("deeplinkTraingprogramme", deeplinkTrainingProgramme);
 
-			SendEmailRequestDTO request = SendEmailRequestDTO.builder().emailAddress(user.getEmail())
-					.templateKey(StringUtils.equals("en", authUtil.getLanguage()) ? englishKey : germanKey)
+			String result = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeysByLang);
+			SendEmailRequestDTO request = SendEmailRequestDTO.builder().emailAddress(user.getEmail()).templateKey(result)
 					.subjectTokenMap(subjectTokenMap).bodyTokenMap(bodyTokenMap).build();
 
 			communicationUtils.sendEmail(request);
-
 		}
 	}
 
@@ -177,8 +198,10 @@ public class NotificationUtil {
 			String jobName = String.format("tpinactive-%d-%d", programmeData.getProgramme().getId(),
 					programmeData.getUser().getId());
 			String jobGroup = "training-programme-user-inactive";
-			String templateKey = StringUtils.equals(authUtil.getLanguage(), "en") ? userInactiveTemplateKeyEn
-					: userInactiveTemplateKeyDe;
+
+			Map<String, String> templateKeys = Map.of("en", userInactiveTemplateKeyEn, "de", userInactiveTemplateKeyDe, "fr",
+					userInactiveTemplateKeyFr);
+			String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeys);
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
 					.deviceTokens(deviceTokens).build();
@@ -238,8 +261,9 @@ public class NotificationUtil {
 			String jobName = String.format("rd1-%d-%d", programmeData.getProgramme().getId(),
 					programmeData.getUser().getId());
 			String jobGroup = "training-programme-week1-rest-day";
-			String templateKey = StringUtils.equals(authUtil.getLanguage(), "en") ? week1RestDayTemplateKeyEn
-					: week1RestDayTemplateKeyDe;
+			Map<String, String> templateKeys = Map.of("en", week1RestDayTemplateKeyEn, "de", week1RestDayTemplateKeyDe, "fr",
+					week1RestDayTemplateKeyFr);
+			String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeys);
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
 					.deviceTokens(deviceTokens).build();
@@ -273,8 +297,9 @@ public class NotificationUtil {
 			String jobName = String.format("rd2-%d-%d", programmeData.getProgramme().getId(),
 					programmeData.getUser().getId());
 			String jobGroup = "training-programme-week2-rest-day";
-			String templateKey = StringUtils.equals(authUtil.getLanguage(), "en") ? week2RestDayTemplateKeyEn
-					: week2RestDayTemplateKeyDe;
+			Map<String, String> templateKeys = Map.of("en", week1RestDayTemplateKeyEn, "de", week1RestDayTemplateKeyDe, "fr",
+					week1RestDayTemplateKeyFr);
+			String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeys);
 
 			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
 					.deviceTokens(deviceTokens).build();
