@@ -33,6 +33,7 @@ import com.sportstech.config.dto.UserPrincipal;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.TrainingProgrammeAnalytics;
 import com.sportstech.model.programme.data.UserTrainingProgrammeData;
+import com.sportstech.model.programme.TrainingProgrammeUserFilter;
 import com.sportstech.model.user.User;
 import com.sportstech.programme.controller.dto.AiTrainingProgramDTO;
 import com.sportstech.programme.controller.dto.AiTrainingProgramUserDTO;
@@ -42,6 +43,7 @@ import com.sportstech.programme.controller.dto.UpdateMultipleDTO;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
 import com.sportstech.programme.jpa.repository.UserRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
+import com.sportstech.programme.jpa.repository.TrainingProgrammeUserFilterRepository;
 import com.sportstech.programme.service.TrainingProgrammeService;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
@@ -72,6 +74,9 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Autowired
 	private UserTrainingProgrammeDataRepository userTrainingProgrammeDataRepository;
+
+	@Autowired
+	private TrainingProgrammeUserFilterRepository trainingProgrammeUserFilterRepository;
 
 	@Value("${equipment.svc.url}")
 	private String categoryServiceUrl;
@@ -325,6 +330,22 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	                    TrainingProgramme savedProgramme = trainingProgrammeRepository.save(tp);
 	                    saved.add(savedProgramme);
+	                    
+	                    if (savedProgramme.getId() != null && 
+	                        (requestDTO.getTrainerId() != null || 
+	                        (requestDTO.getFitnessGoal() != null && !requestDTO.getFitnessGoal().isEmpty()) ||
+	                        (requestDTO.getWorkoutPerWeek() != null && !requestDTO.getWorkoutPerWeek().isEmpty()) ||
+	                        (requestDTO.getAutoconfigFilter() != null && !requestDTO.getAutoconfigFilter().isEmpty()) ||
+	                        (requestDTO.getWorkoutTypeFilter() != null && !requestDTO.getWorkoutTypeFilter().isEmpty()))) {
+	                        
+	                      	TrainingProgrammeUserFilter userFilter = TrainingProgrammeUserFilter.builder()
+	                      			.trainingProgrammeId(savedProgramme.getId()).trainerId(requestDTO.getTrainerId())
+	                      			.fitnessGoal(requestDTO.getFitnessGoal()).workoutPerWeek(requestDTO.getWorkoutPerWeek())
+	                      			.autoconfigFilter(requestDTO.getAutoconfigFilter()).workoutTypeFilter(requestDTO.getWorkoutTypeFilter()).build();
+	                      	
+	                      	trainingProgrammeUserFilterRepository.save(userFilter);
+	                    }
+	        						
 	                    log.debug("Saved training program {} for user {}", savedProgramme.getId(), userId);
 	                }
 	                log.info("Successfully generated and saved {} training programs for user {}",
