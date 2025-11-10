@@ -32,4 +32,10 @@ public class AiTrainingProgramUserDTO {
     private String fitnessGoal;
 
     private String workoutPerWeek;
+    
+    private Long trainerId;
+
+    private String autoconfigFilter;
+
+    private String workoutTypeFilter;
 }
