@@ -405,6 +405,15 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 	        if (StringUtils.isNotBlank(requestDTO.getWorkoutPerWeek())) {
 	            userDto.setWorkoutPerWeek(requestDTO.getWorkoutPerWeek());
 	        }
+	        if (StringUtils.isNotBlank(requestDTO.getTrainerId())) {
+	            userDto.setTrainerId(requestDTO.getTrainerId());
+	        }
+		if (StringUtils.isNotBlank(requestDTO.getAutoconfigFilter())) {
+	            userDto.setAutoconfigFilter(requestDTO.getAutoconfigFilter());
+	        }
+		if (StringUtils.isNotBlank(requestDTO.getWorkoutTypeFilter())) {
+	            userDto.setWorkoutTypeFilter(requestDTO.getWorkoutTypeFilter());
+	        }
 
 	        String token = AuthUtil.getUserPrincipal().getJwtToken();
 
