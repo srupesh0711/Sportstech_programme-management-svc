@@ -11,31 +11,32 @@ import lombok.NoArgsConstructor;
 @Data
 public class AiTrainingProgramUserDTO {
 
-    private Long userId;
+	private Long userId;
 
-    private String preferredLanguage;
+	private String preferredLanguage;
 
-    private String type;
+	private String type;
 
-    private String fitnessLevel;
+	private String fitnessLevel;
 
-    private String workoutDuration;
+	private String workoutDuration;
 
-    private String equipmentSubcatId;
+	private String equipmentSubcatId;
 
-    private String equipmentCatId;
+	private String equipmentCatId;
 
-    private String gender;
+	private String gender;
 
-    private String supportedCategoryUser;
+	private String supportedCategoryUser;
 
-    private String fitnessGoal;
+	private String fitnessGoal;
 
-    private String workoutPerWeek;
-    
-    private Long trainerId;
+	private String workoutPerWeek;
 
-    private String autoconfigFilter;
+	private Long trainerId;
 
-    private String workoutTypeFilter;
+	private String autoconfigFilter;
+
+	private String workoutTypeFilter;
+
 }

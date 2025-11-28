@@ -26,11 +26,12 @@ import com.sportstech.config.response.Response;
 import com.sportstech.config.response.StandardResponseData;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.view.UserTrainingProgramme;
-import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.RecommendationTrainingReplaceRequestDTO;
+import com.sportstech.programme.controller.dto.RecommendationTrainingRequestDTO;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
 import com.sportstech.programme.service.TrainingProgrammeService;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
+import com.sportstech.programme.service.util.TrainingProgrammeUtil;
 
 @RestController
 @RequestMapping("/mobile/programme")
@@ -44,6 +45,9 @@ public class TrainingProgrammeMobileController {
 
 	@Autowired
 	private TrainingProgrammeService programmeService;
+
+	@Autowired
+	private TrainingProgrammeUtil trainingProgrammeUtil;
 
 	@GetMapping(value = { "/training/", "/training" })
 	@JsonView(value = { Views.AppSummarized.class })
@@ -137,11 +141,11 @@ public class TrainingProgrammeMobileController {
 	@JsonView(value = { Views.AppSummarized.class })
 	public ResponseEntity<MobileResponseData<List<TrainingProgramme>>> addTrainingProgrammeRecommendation(
 			@RequestBody RecommendationTrainingReplaceRequestDTO requestBody) {
-		return Response
-				.standardMobile(
-						systemMessageHandler
-								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
-						HttpStatus.OK, programmeService.addTrainingProgramReplace(requestBody.getType(), requestBody.getUserId()), null);
+		return Response.standardMobile(
+				systemMessageHandler.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL)
+						.getBody(),
+				HttpStatus.OK, programmeService.addTrainingProgramReplace(requestBody.getType(), requestBody.getUserId()),
+				null);
 	}
 
 }
