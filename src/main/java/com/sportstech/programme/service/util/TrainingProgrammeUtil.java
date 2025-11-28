@@ -1,8 +1,12 @@
 package com.sportstech.programme.service.util;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
@@ -15,11 +19,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
 
 import com.sportstech.config.util.AuthUtil;
+import com.sportstech.model.communication.dto.SendPushNotificationRequestDTO;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.model.programme.TrainingProgrammeAnalytics;
+import com.sportstech.model.user.User;
 import com.sportstech.programme.controller.dto.AiTrainingProgramDTO;
 import com.sportstech.programme.controller.dto.AiTrainingProgramUserDTO;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
+import com.sportstech.util.communication.CommunicationUtils;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -30,8 +37,20 @@ public class TrainingProgrammeUtil {
 	@Value("${app.training.program.url}")
 	private String TRAINING_PROGRAM_API;
 
+	@Value("${app.training.programme.generation.notification.en}")
+	private String trainingProgrammeGenerationNotificationTemplateKeyEn;
+
+	@Value("${app.training.programme.generation.notification.de}")
+	private String trainingProgrammeGenerationNotificationTemplateKeyDe;
+
+	@Value("${app.training.programme.generation.notification.fr}")
+	private String trainingProgrammeGenerationNotificationTemplateKeyFr;
+
 	@Autowired
 	private RestTemplate restTemplate;
+
+	@Autowired
+	private CommunicationUtils communicationUtils;
 
 	@Autowired
 	private TrainingProgrammeRepository trainingProgrammeRepository;
@@ -80,6 +99,34 @@ public class TrainingProgrammeUtil {
 		} catch (Exception e) {
 			log.error("Error while invoking Training Program API", e);
 			throw e;
+		}
+	}
+
+	public void sendNotificationForAITrainingProgrammegeneration() {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		List<String> deviceTokens = trainingProgrammeRepository.getUserDeviceToken(userId);
+
+		if (Objects.nonNull(deviceTokens)) {
+			Map<String, String> templateKeyMap = Map.of("en", trainingProgrammeGenerationNotificationTemplateKeyEn, "de",
+					trainingProgrammeGenerationNotificationTemplateKeyDe, "fr",
+					trainingProgrammeGenerationNotificationTemplateKeyFr);
+			String language = AuthUtil.getUserPrincipal().getLanguage();
+			String templateKey = templateKeyMap.getOrDefault(language, trainingProgrammeGenerationNotificationTemplateKeyDe);
+
+			List<String> templateKeys = new ArrayList<>(templateKeyMap.values());
+
+			Map<String, String> data = new HashMap<>();
+			data.put("type", "TRAINING-PROGRAMME-AI-GENETARION");
+
+			Map<String, Object> actionData = new HashMap<>();
+			data.put("type", "TRAINING_PROGRAMME");
+
+			SendPushNotificationRequestDTO pushNotificationDTO = SendPushNotificationRequestDTO.builder()
+					.deviceTokens(deviceTokens).user(User.builder().id(userId).build()).silent(false).data(data)
+					.templateKey(templateKey).scheduled(false).actionType("INTERNAL_REDIRECTION").actionData(actionData)
+					.templateKeys(templateKeys).build();
+
+			communicationUtils.sendPushNotification(pushNotificationDTO);
 		}
 	}
 

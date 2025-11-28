@@ -3,6 +3,7 @@ package com.sportstech.programme.service;
 import java.util.List;
 import java.util.Map;
 
+import com.sportstech.config.response.MobileResponseData;
 import org.springframework.data.domain.Page;
 
 import com.sportstech.config.request.filter.SptRsqlArgs;
@@ -36,5 +37,8 @@ public interface TrainingProgrammeService {
 	List<TrainingProgramme> addTrainingProgramV2(RecommendationTrainingRequestDTO type);
 
 	List<TrainingProgramme> addTrainingProgramReplace(String type, Long userId);
+
+	MobileResponseData<List<TrainingProgramme>> invokeTrainingProgramAPI(String internalToken, String type,
+			Boolean isNotification);
 
 }
