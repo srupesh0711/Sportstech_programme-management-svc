@@ -18,7 +18,7 @@
 		<stl-config.version>0.0.46</stl-config.version>
 		<programme-model-library.version>0.0.14</programme-model-library.version>
 		<communication-model-library.version>0.0.19</communication-model-library.version>
-		<common-utils.version>0.0.23-SNAPSHOT-2</common-utils.version>
+		<common-utils.version>0.0.23</common-utils.version>
 		<user-model-library.version>0.0.38</user-model-library.version>
 	</properties>
 	<dependencies>
