@@ -1,0 +1,27 @@
+{
+  "activity_scores": [
+
+    { "activity": "distance", "min": 0,    "max": 1.99, "score": 0 },
+    { "activity": "distance", "min": 2,    "max": 5,    "score": 15 },
+    { "activity": "distance", "min": 5.01, "max": 10,   "score": 25 },
+    { "activity": "distance", "min": 10.01,"max": 9999, "score": 35 },
+
+
+    { "activity": "steps", "min": 0,       "max": 4999,  "score": 0 },
+    { "activity": "steps", "min": 5000,    "max": 10000, "score": 15 },
+    { "activity": "steps", "min": 10001,   "max": 20000, "score": 25 },
+    { "activity": "steps", "min": 20001,   "max": 999999, "score": 35 },
+
+
+    { "activity": "calories", "min": 0,    "max": 199,  "score": 0 },
+    { "activity": "calories", "min": 200,  "max": 400,  "score": 15 },
+    { "activity": "calories", "min": 401,  "max": 600,  "score": 25 },
+    { "activity": "calories", "min": 601,  "max": 999999, "score": 35 },
+
+
+    { "activity": "workout_completion", "min": 0,   "max": 0,   "score": 0 },
+    { "activity": "workout_completion", "min": 1,   "max": 50,  "score": 15 },
+    { "activity": "workout_completion", "min": 51,  "max": 99,  "score": 25 },
+    { "activity": "workout_completion", "min": 100, "max": 100, "score": 35 }
+  ]
+}

@@ -1,0 +1,59 @@
+{
+  "cap_configurations": [
+    {
+      "level": "BEGINNER",
+      "min_duration": 15,
+      "min_session": 4,
+      "max_duration": 30,
+      "max_session": 5,
+      "title": {
+        "en": "Kickstart Journey, Basics to Better Plan",
+        "de": "Reise starten, vom Einstieg zum Fortschritt",
+        "fr": "Reise starten, vom Einstieg zum Fortschritt"
+      },
+      "desc": {
+        "en": "Build foundation, improve basic stamina.",
+        "de": "Grundlagen aufbauen, grundlegende Ausdauer verbessern.",
+        "fr": "Grundlagen aufbauen, grundlegende Ausdauer verbessern."
+      },
+      "img_url": "https://d1m4wo00y9ipwm.cloudfront.net/smove/9eeead02-0237-497f-a6e4-ecfb8072fa0f_beginner-move-image-1.png"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "min_duration": 20,
+      "min_session": 4,
+      "max_duration": 45,
+      "max_session": 6,
+      "title": {
+        "en": "Endurance Builder, Level Up Plan",
+        "de": "Ausdauer-Builder, Level-up-Plan",
+        "fr": "Ausdauer-Builder, Level-up-Plan"
+      },
+      "desc":{
+      "en": "Increase stamina, boost aerobic capacity.",
+      "de": "Konstanz entwickeln, tägliche Aktivität steigern.",
+      "fr": "Konstanz entwickeln, tägliche Aktivität steigern."
+      },
+      "img_url": "https://d1m4wo00y9ipwm.cloudfront.net/smove/d4c4305b-be2b-4242-a00b-73c5dc0ffe06_intermediate-move-image-1.png"
+    },
+
+    {
+      "level": "ADVANCED",
+      "min_duration": 30,
+      "min_session": 4,
+      "max_duration": 60,
+      "max_session": 7,
+      "title": {
+        "en": "Pro Athlete Mode, Performance Max Plan",
+        "de": "Profi-Modus, Maximale Performance",
+        "fr": "Profi-Modus, Maximale Performance"
+      },
+      "desc":{
+        "en": "Maximize performance, improve speed efficiency.",
+        "de": "Leistung maximieren, Laufeffizienz und Geschwindigkeit verbessern.",
+        "fr": "Leistung maximieren, Laufeffizienz und Geschwindigkeit verbessern."
+      },
+      "img_url": "https://d1m4wo00y9ipwm.cloudfront.net/smove/8090ff94-5b3e-4ba7-8cf7-8e2be8e30116_advanced-move-image-1.png"
+    }
+  ]
+}

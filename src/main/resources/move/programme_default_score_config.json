@@ -1,0 +1,52 @@
+{
+  "score_configurations": [
+    {
+      "level": "BEGINNER",
+      "min_score": 0,
+      "max_score": 20,
+      "duration": 15,
+      "session": 4,
+      "cap": "MIN"
+    },
+    {
+      "level": "BEGINNER",
+      "min_score": 21,
+      "max_score": 40,
+      "duration": 20,
+      "session": 4,
+      "cap": "MAX"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "min_score": 41,
+      "max_score": 55,
+      "duration": 20,
+      "session": 5,
+      "cap": "MIN"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "min_score": 56,
+      "max_score": 70,
+      "duration": 30,
+      "session": 5,
+      "cap": "MAX"
+    },
+    {
+      "level": "ADVANCED",
+      "min_score": 71,
+      "max_score": 90,
+      "duration": 30,
+      "session": 6,
+      "cap": "MIN"
+    },
+    {
+      "level": "ADVANCED",
+      "min_score": 91,
+      "max_score": 140,
+      "duration": 40,
+      "session": 6,
+      "cap": "MAX"
+    }
+  ]
+}

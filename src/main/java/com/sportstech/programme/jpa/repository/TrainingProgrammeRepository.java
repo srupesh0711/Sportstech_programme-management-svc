@@ -12,6 +12,8 @@ import org.springframework.data.rest.core.annotation.RepositoryRestResource;
 import com.sportstech.config.jpa.repository.SportstechRepository;
 import com.sportstech.model.programme.TrainingProgramme;
 import com.sportstech.programme.controller.dto.TrainingProgrammeAnalytics;
+import com.sportstech.programme.jpa.repository.dto.ProgrammeWeekDayProjection;
+import com.sportstech.programme.jpa.repository.dto.WorkoutPositionProjection;
 
 @RepositoryRestResource(exported = false)
 public interface TrainingProgrammeRepository extends SportstechRepository<TrainingProgramme, Long> {
@@ -61,21 +63,15 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 	Optional<TrainingProgramme> checkAvailAiTrainingProgram(@Param("userId") Long userId);
 
 	@Query(value = """
-			SELECT DISTINCT ON (tp.id)
-			    tp.*
-			FROM
-			    user_training_programme_data utpd
-			LEFT JOIN
-			    training_programme tp ON utpd.programme_id = tp.id
-			LEFT JOIN
-			    training_programme_title_translation tptt ON tptt.training_programme_id = tp.id
-			LEFT JOIN
-			    translation trans ON tptt.translation_id = trans.id
-			WHERE
-			    utpd.user_id = :userId
-			    AND utpd.status = 'COMPLETED'
-			    AND tp.language IN (:language)
-			    AND LOWER(trans.text) LIKE LOWER(CONCAT('%', :title, '%'))
+			SELECT DISTINCT ON (tp.id) tp.*
+			FROM user_training_programme_data utpd
+			LEFT JOIN training_programme tp ON utpd.programme_id = tp.id
+			LEFT JOIN training_programme_title_translation tptt ON tptt.training_programme_id = tp.id
+			LEFT JOIN translation trans ON tptt.translation_id = trans.id
+			WHERE utpd.user_id = :userId
+			  AND utpd.status = 'COMPLETED'
+			  AND tp.language IN (:language)
+			  AND LOWER(trans.text) LIKE LOWER(CONCAT('%', :title, '%'))
 			ORDER BY tp.id, utpd.last_modified_date DESC
 			""", nativeQuery = true)
 	Page<TrainingProgramme> findCompletedProgram(@Param("userId") Long userId, @Param("language") List<String> language,
@@ -91,5 +87,71 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 			WHERE user_id = :userId
 			""", nativeQuery = true)
 	List<String> getUserDeviceToken(@Param("userId") Long userId);
+
+	@Query(value = "SELECT * FROM training_programme WHERE user_id = :userId AND status = 'NEW' AND type IN ('MOVE_RECOMMENDED','MOVE_NORMAL')", nativeQuery = true)
+	List<TrainingProgramme> findMoveNewByUserId(@Param("userId") Long userId);
+
+	@Query(value = """
+			SELECT
+			    tp.id AS programmeId,
+			    w.week AS weekNo,
+			    d.day AS dayNo,
+			    w.id AS weekId
+			FROM training_programme_schedule_time_slot ts
+			JOIN training_programme_schedule_day d ON d.id = ts.day_id
+			JOIN training_programme_schedule_week w ON w.id = d.week_id
+			JOIN training_programme tp ON tp.id = w.programme_id
+			WHERE ts.move_workout_config_id = :configId
+			""", nativeQuery = true)
+	ProgrammeWeekDayProjection getProgrammeWeekDay(@Param("configId") Long configId);
+
+	@Query(value = """
+			SELECT
+
+			      EXISTS (
+			          SELECT 1
+			          FROM training_programme_schedule_time_slot ts2
+			          JOIN training_programme_schedule_day d2 ON d2.id = ts2.day_id
+			          JOIN training_programme_schedule_week w2 ON w2.id = d2.week_id
+			          WHERE w2.programme_id = :programmeId
+			            AND w2.week = :weekNo
+			            AND d2.day > :dayNo
+			            AND ts2.activity_type = 'WORKOUT'
+			      ) AS isMiddleOfWeek,
+
+
+						  NOT EXISTS (
+				        SELECT 1
+				        FROM training_programme_schedule_time_slot ts2
+				        JOIN training_programme_schedule_day d2
+				            ON d2.id = ts2.day_id
+				        JOIN training_programme_schedule_week w2
+				            ON w2.id = d2.week_id
+				        WHERE w2.programme_id = :programmeId
+				          AND (
+				                w2.week > :weekNo
+				               OR (w2.week = :weekNo AND d2.day > :dayNo)
+				              )
+				          AND ts2.activity_type = 'WORKOUT'
+				    ) AS isLastProgramme,
+
+			      (
+				        :weekNo <= 3
+				        AND NOT EXISTS (
+				            SELECT 1
+				            FROM training_programme_schedule_time_slot ts2
+				            JOIN training_programme_schedule_day d2
+				                ON d2.id = ts2.day_id
+				            JOIN training_programme_schedule_week w2
+				                ON w2.id = d2.week_id
+				            WHERE w2.programme_id = :programmeId
+				              AND w2.week = :weekNo
+				              AND d2.day > :dayNo
+				              AND ts2.activity_type = 'WORKOUT'
+				        )
+				    ) AS isLastFirst3Weeks
+			  """, nativeQuery = true)
+	WorkoutPositionProjection getWorkoutPosition(@Param("programmeId") Long programmeId, @Param("weekNo") int weekNo,
+			@Param("dayNo") int dayNo);
 
 }

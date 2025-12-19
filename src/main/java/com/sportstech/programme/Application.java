@@ -4,12 +4,14 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration;
 import org.springframework.boot.autoconfigure.domain.EntityScan;
+import org.springframework.cloud.openfeign.EnableFeignClients;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 
 import com.sportstech.config.endpointscanner.EndpointScanner;
 import com.sportstech.config.util.KafkaUtil;
 
+@EnableFeignClients
 @SpringBootApplication(exclude = { RedisAutoConfiguration.class })
 @EntityScan(basePackages = { "com.sportstech.model", "com.sportstech.util" })
 public class Application {

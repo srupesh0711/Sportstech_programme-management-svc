@@ -3,16 +3,10 @@ package com.sportstech.programme.service.util;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 import org.apache.commons.collections4.CollectionUtils;
-import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
@@ -108,6 +102,18 @@ public class NotificationUtil {
 
 	@Value("${training.program.user.inactive.schedule.days}")
 	private Long inactiveScheduleDays;
+
+	@Value("${notification.push.programme.missed.session.de}")
+	private String missedSessionNotificationTemplateKeyDe;
+
+	@Value("${notification.push.programme.missed.session.en}")
+	private String missedSessionNotificationTemplateKeyEn;
+
+	@Value("${notification.push.programme.missed.session.fr}")
+	private String missedSessionNotificationTemplateKeyFr;
+
+	@Value("${notification.missed-session.delay-minutes}")
+	private int missedSessionNotificationDelayMinutes;
 
 	@Autowired
 	private AuthUtil authUtil;
@@ -318,6 +324,60 @@ public class NotificationUtil {
 
 			schedulerUtils.scheduleJob(jobInfo);
 		}
+	}
+
+	public void scheduleMissedMoveSessionNotification(UserTrainingProgrammeData programmeData) {
+		List<String> deviceTokens = trainingProgrammeViewRepository.getDeviceTokenDetails(programmeData.getUser().getId())
+				.stream().filter(Objects::nonNull).map(dto -> dto.getToken()).collect(Collectors.toList());
+
+		if (CollectionUtils.isNotEmpty(deviceTokens)) {
+			Instant startTime = Instant.now().plus(missedSessionNotificationDelayMinutes, ChronoUnit.MINUTES);
+
+			String jobName = String.format("mtp-%d-%d", programmeData.getProgramme().getId(),
+					programmeData.getUser().getId());
+			String jobGroup = "move-training-programme-session-missed";
+			Map<String, String> templateKeyMap = Map.of("en", missedSessionNotificationTemplateKeyEn, "de",
+					missedSessionNotificationTemplateKeyDe, "fr", missedSessionNotificationTemplateKeyFr);
+			String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeyMap);
+			List<String> templateKeys = new ArrayList<>(templateKeyMap.values());
+
+			Map<String, String> programeData = new HashMap<>();
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+			programeData.put("type", "MOVE_TRAINING_PROGRAMME");
+
+			Map<String, Object> actionData = new HashMap<>();
+			actionData.put("type", "MOVE_TRAINING_PROGRAMME");
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+
+			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().deviceTokens(deviceTokens)
+					.user(User.builder().id(programmeData.getUser().getId()).build()).silent(false).data(programeData)
+					.templateKey(templateKey).actionType("INTERNAL_REDIRECTION").actionData(actionData).templateKeys(templateKeys)
+					.build();
+
+			SchedulerEventData<SendPushNotificationRequestDTO> data = SchedulerEventData
+					.<SendPushNotificationRequestDTO>builder().jobName(jobName).jobGroup(jobGroup).jobData(jobData).build();
+
+			Event<SchedulerEventData<?>> event = Event.<SchedulerEventData<?>>builder()
+					.name("training-programme-session-missed-notification").token(AuthUtil.getAuthToken()).data(data).build();
+
+			SchedulerJobInfo jobInfo = SchedulerJobInfo.builder().jobName(jobName).jobGroup(jobGroup)
+					.description("Schedule Notification for missed session").startTime(startTime).repeatCount(0).repeatTime(1l)
+					.cronJob(false).triggerTopic(trainingProgrammeNotificationScheduleTriggerTopic).jobDataMap(event).build();
+
+			schedulerUtils.scheduleJob(jobInfo);
+		}
+
+	}
+
+	public void deleteMissedSessionNotificationSchedule(UserTrainingProgrammeData programmeData) {
+		String jobName = String.format("mtp-%d-%d", programmeData.getProgramme().getId(), programmeData.getUser().getId());
+		String jobGroup = "move-training-programme-session-missed";
+		try {
+			schedulerUtils.deleteJob(jobName, jobGroup);
+		} catch (Exception e) {
+			log.info("No Jobs to delete.");
+		}
+
 	}
 
 	private boolean emailDoesNotExist() {

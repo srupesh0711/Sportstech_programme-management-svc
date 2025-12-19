@@ -1,0 +1,35 @@
+{
+  "onboarding_scores": {
+    "fitness_level": {
+      "BEGINNER": 0,
+      "INTERMEDIATE": 20,
+      "ADVANCED": 40
+    },
+    "user_activity_level": {
+      "SEDENTARY": 0,
+      "LIGHT_PHYSICAL_ACTIVITY": 10,
+      "MODERATE_PHYSICAL_ACTIVITY": 20,
+      "HIGHLY_ACTIVE": 30
+    },
+    "workout_per_week": {
+      "1-2_DAYS": 0,
+      "3-4_DAYS": 10,
+      "5-6_DAYS": 20,
+      "DAILY": 30
+    },
+    "workout_duration": {
+      "15_MINUTES": 0,
+      "20_30_MINUTES": 10,
+      "30_45_MINUTES": 20,
+      "45_MINUTES_OR_MORE": 30
+    },
+    "fitness_goal": {
+      "INCREASE_FLEXIBILITY_MOBILITY": 0,
+      "IMPROVE_OVERALL_HEALTH": 5,
+      "LOSE_WEIGHT": 10,
+      "BUILD_MUSCLE_STRENGTH": 10,
+      "BOOST_STAMINA_ENDURANCE": 10,
+      "OTHER": 10
+    }
+  }
+}

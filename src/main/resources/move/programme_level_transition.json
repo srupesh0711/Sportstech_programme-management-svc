@@ -1,0 +1,53 @@
+{
+  "level_transition": [
+    {
+      "level": "BEGINNER",
+      "minScore": 2,
+      "maxScore": 999,
+      "nextLevel": "INTERMEDIATE",
+      "action": "UPGRADE"
+    },
+    {
+      "level": "BEGINNER",
+      "minScore": -5,
+      "maxScore": 2,
+	  "nextLevel": "BEGINNER",
+      "action": "NO_CHANGE"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "minScore": 3,
+      "maxScore": 999,
+      "nextLevel": "ADVANCED",
+      "action": "UPGRADE"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "minScore": 1,
+      "maxScore": 3,
+	  "nextLevel": "INTERMEDIATE",
+      "action": "NO_CHANGE"
+    },
+    {
+      "level": "INTERMEDIATE",
+      "minScore": -5,
+      "maxScore": 1,
+      "nextLevel": "BEGINNER",
+      "action": "DOWNGRADE"
+    },
+    {
+      "level": "ADVANCED",
+      "minScore": 2,
+      "maxScore": 999,
+      "nextLevel": "ADVANCED",
+      "action": "NO_CHANGE"
+    },
+    {
+      "level": "ADVANCED",
+      "minScore": -5,
+      "maxScore": 2,
+      "nextLevel": "INTERMEDIATE",
+      "action": "DOWNGRADE"
+    }
+    ]
+}
