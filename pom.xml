@@ -15,12 +15,27 @@
 	<description>Programme Management Service for Sportstech Live</description>
 	<properties>
 		<java.version>17</java.version>
-		<stl-config.version>0.0.46</stl-config.version>
-		<programme-model-library.version>0.0.14</programme-model-library.version>
-		<communication-model-library.version>0.0.19</communication-model-library.version>
-		<common-utils.version>0.0.23</common-utils.version>
-		<user-model-library.version>0.0.38</user-model-library.version>
+		<spring-cloud.version>2022.0.4</spring-cloud.version>
+		<stl-config.version>0.0.49-SNAPSHOT-1</stl-config.version>
+		<programme-model-library.version>0.0.15-SNAPSHOT-1</programme-model-library.version>
+		<communication-model-library.version>0.0.18</communication-model-library.version>
+		<common-utils.version>0.0.23-SNAPSHOT-2</common-utils.version>
+		<user-model-library.version>0.0.46-SNAPSHOT-1</user-model-library.version>
+		<workout-model-library.version>0.0.36-SNAPSHOT-1</workout-model-library.version>
 	</properties>
+	
+	 <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+	
 	<dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -94,6 +109,28 @@
 			<version>${common-utils.version}</version>
 		</dependency>
 		
+		<dependency>
+			<groupId>com.sportstech</groupId>
+			<artifactId>workout-model-library</artifactId>
+			<version>${workout-model-library.version}</version>
+		</dependency>
+		
+		<!-- Feign client Dependencies -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-openfeign</artifactId>
+        </dependency>
+        
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-okhttp</artifactId>
+        </dependency>
+        
+        <dependency>
+            <groupId>io.github.openfeign</groupId>
+            <artifactId>feign-jackson</artifactId>
+        </dependency>
+		
 		<!--Test Dependencies-->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -104,6 +141,44 @@
 
 	<build>
 		<plugins>
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>wagon-maven-plugin</artifactId>
+                <version>2.0.2</version>
+                <executions>
+                    <execution>
+                        <id>download-formatter</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>download-single</goal>
+                        </goals>
+                        <configuration>
+                            <url>https://dpbi0d2m5fp2m.cloudfront.net/code-formatter/javaFormatter.xml</url>
+                            <toFile>${project.build.directory}/javaFormatter.xml</toFile>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>net.revelc.code.formatter</groupId>
+                <artifactId>formatter-maven-plugin</artifactId>
+                <version>2.29.0</version>
+                <configuration>
+                    <configFile>${project.build.directory}/javaFormatter.xml</configFile>
+                    <sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
+                    <testSourceDirectory>${project.build.testSourceDirectory}</testSourceDirectory>
+                    <lineEnding>AUTO</lineEnding>
+                </configuration>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>validate</goal>
+                        </goals>
+                        <phase>verify</phase>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>wagon-maven-plugin</artifactId>

@@ -2,6 +2,7 @@ package com.sportstech.programme.service.impl;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,6 +24,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.client.RestTemplate;
 
 import com.sportstech.config.exception.SportstechException;
@@ -47,7 +50,9 @@ import com.sportstech.programme.controller.dto.FeedbackDTO;
 import com.sportstech.programme.controller.dto.ProgrammeCancellationFeedback;
 import com.sportstech.programme.controller.dto.ProgrammeCompletionFeedback;
 import com.sportstech.programme.controller.dto.TrainingProgrammeListMobileDTO;
+import com.sportstech.programme.controller.dto.UpdateWeekDaysOrderDTO;
 import com.sportstech.programme.controller.dto.WeekCompletionFeedback;
+import com.sportstech.programme.controller.dto.WeekResponseDTO;
 import com.sportstech.programme.jpa.repository.TrainingProgrammeRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeScheduleDayDataRepository;
@@ -56,8 +61,10 @@ import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeSchedul
 import com.sportstech.programme.jpa.repository.dto.UserTimeSlotDataDTO;
 import com.sportstech.programme.jpa.repository.view.UserTrainingProgrammeViewRepository;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
+import com.sportstech.programme.service.util.MoveCapConfig;
 import com.sportstech.programme.service.util.NotificationUtil;
 import com.sportstech.programme.service.util.TrainingProgrammeUtil;
+import com.sportstech.programme.service.util.dto.MoveCapConfiguration;
 
 import lombok.extern.slf4j.Slf4j;
 
@@ -98,6 +105,12 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 	@Autowired
 	private SystemMessageHandler systemMessageHandler;
 
+	@Autowired
+	private MoveCapConfig moveCapConfig;
+
+	@Autowired
+	private com.sportstech.programme.service.util.ProgrammeDataMapper programmeDataMapper;
+
 	@Value("${equipment.svc.url}")
 	private String equipmentManagementServiceUrl;
 
@@ -121,11 +134,17 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 			throw new ResourceNotFoundException("Training Programme not found");
 		});
 
-		if (programmeDataRepository.userHasActiveProgram(userId)) {
-			throw new IllegalArgumentException("User already has an active training programme.");
-		}
 		if (!trainingProgramme.isPublished()) {
 			throw new IllegalArgumentException("Cannot join unpublished training programme.");
+		}
+
+		String programmeType = trainingProgramme.getType();
+		boolean isSmoveProgram = "MOVE_RECOMMENDED".equals(programmeType) || "MOVE_NORMAL".equals(programmeType);
+
+		if (!isSmoveProgram) {
+			if (programmeDataRepository.userHasActiveNonMoveProgram(userId)) {
+				throw new IllegalArgumentException("User already has an active training programme.");
+			}
 		}
 
 		List<UserTrainingProgrammeScheduleWeekData> weekData = trainingProgramme.getSchedule().stream().map(week -> {
@@ -150,6 +169,11 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		if ("NEW".equals(trainingProgramme.getStatus()) && "AI-RECOMMENDED".equals(trainingProgramme.getType())) {
 			trainingProgramme.setStatus("ACTIVE");
 		}
+
+		if ("NEW".equals(trainingProgramme.getStatus()) && ("MOVE_RECOMMENDED".equals(trainingProgramme.getType())
+				|| "MOVE_NORMAL".equals(trainingProgramme.getType()))) {
+			trainingProgramme.setStatus("ACTIVE");
+		}
 		trainingProgramme.getAnalytics().setStartedCount(trainingProgramme.getAnalytics().getStartedCount() + 1);
 		trainingProgrammeRepository.save(trainingProgramme);
 
@@ -168,11 +192,16 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 	@Override
 	public UserTrainingProgramme cancelProgramme(Long userProgrammeDataId) {
-		UserTrainingProgrammeData userTrainingProgrammeData = getActiveTrainingProgrammeData();
-
-		if (!userTrainingProgrammeData.getId().equals(userProgrammeDataId)) {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		UserTrainingProgrammeData userTrainingProgrammeData = programmeDataRepository.findById(userProgrammeDataId)
+				.orElseThrow(() -> new ResourceNotFoundException("User Training Programme Data not found"));
+		if (!userTrainingProgrammeData.getUser().getId().equals(userId)) {
 			throw new IllegalArgumentException("Invalid User Training Program Data Id");
 		}
+		if (!ACTIVE.equals(userTrainingProgrammeData.getStatus())) {
+			throw new IllegalArgumentException("Programme is not active");
+		}
+
 		userTrainingProgrammeData.setStatus(CANCELLED);
 
 		userTrainingProgrammeData = programmeDataRepository.save(userTrainingProgrammeData);
@@ -400,6 +429,34 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 	}
 
 	@Override
+	public UserTrainingProgramme getSmoveActiveTrainingProgram() {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+
+		UserTrainingProgramme trainingProgramme = trainingProgrammeViewRepository.findActiveSmoveProgram(userId)
+				.orElseThrow(() -> {
+					throw new ResourceNotFoundException("No Active Training Programme.");
+				});
+
+		populateStats(trainingProgramme);
+
+		return trainingProgramme;
+	}
+
+	@Override
+	public UserTrainingProgramme getOneUserTrainingProgramme(Long userProgrammeId) {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+
+		UserTrainingProgramme trainingProgramme = trainingProgrammeViewRepository
+				.findUserTrainingProgrammeById(userId, userProgrammeId).orElseThrow(() -> {
+					throw new ResourceNotFoundException("No Active Training Programme.");
+				});
+
+		populateStats(trainingProgramme);
+
+		return trainingProgramme;
+	}
+
+	@Override
 	public FilterDTO getFilterValues() {
 		String lang = authUtil.getLanguage();
 		String weekString = " weeks";
@@ -573,9 +630,11 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 	}
 
 	private void weekCompletionFeedback(Long userTrainingProgrammeId, WeekCompletionFeedback feedbackData) {
-		UserTrainingProgrammeData userTrainingProgrammeData = getActiveTrainingProgrammeData();
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+		UserTrainingProgrammeData userTrainingProgrammeData = programmeDataRepository.findById(userTrainingProgrammeId)
+				.orElseThrow(() -> new ResourceNotFoundException("User Training Programme Data not found"));
 
-		if (!userTrainingProgrammeData.getId().equals(userTrainingProgrammeId)) {
+		if (!userTrainingProgrammeData.getUser().getId().equals(userId)) {
 			throw new IllegalArgumentException("Invalid User Training Program Data Id");
 		}
 
@@ -637,6 +696,119 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		});
 
 		return userTrainingProgramme;
+	}
+
+	@Override
+	@Transactional
+	public void updateWeekDaysOrder(UpdateWeekDaysOrderDTO request) {
+		List<Long> dayDataIds = request.getDayDataIds();
+
+		if (CollectionUtils.isEmpty(dayDataIds)) {
+			throw new IllegalArgumentException("Day data IDs cannot be empty");
+		}
+
+		List<UserTrainingProgrammeScheduleDayData> dayDataList = dayDataRepository.findAllById(dayDataIds);
+
+		if (dayDataList.size() != dayDataIds.size()) {
+			throw new IllegalArgumentException("Some day data IDs not found");
+		}
+
+		Map<Long, UserTrainingProgrammeScheduleDayData> dayDataMap = dayDataList.stream()
+				.collect(Collectors.toMap(UserTrainingProgrammeScheduleDayData::getId, d -> d));
+
+		boolean hasChanges = false;
+		for (int i = 0; i < dayDataIds.size(); i++) {
+			UserTrainingProgrammeScheduleDayData dayData = dayDataMap.get(dayDataIds.get(i));
+			if (dayData == null) {
+				throw new ResourceNotFoundException("Day data not found for ID: " + dayDataIds.get(i));
+			}
+
+			Long newDayOrder = (long) (i + 1);
+			if (!newDayOrder.equals(dayData.getDay().getDay())) {
+				dayData.getDay().setDay(newDayOrder);
+				hasChanges = true;
+			}
+		}
+		log.info("updateWeekDaysOrder hasChanges:{}", hasChanges);
+		if (hasChanges) {
+			dayDataList = dayDataRepository.saveAll(dayDataList);
+		}
+
+		activateWeek(dayDataList);
+	}
+
+	@Override
+	public WeekResponseDTO getUserTrainingProgrammeByWeekId(Long weekId) {
+		Long userId = AuthUtil.getUserPrincipal().getUserId();
+
+		UserTrainingProgrammeScheduleWeekData weekData = weekDataRepository.findById(weekId).orElseThrow(() -> {
+			throw new ResourceNotFoundException("Week data not found");
+		});
+
+		UserTrainingProgrammeData userProgrammeData = weekData.getUserTrainingProgrammeData();
+		/*
+		 * if (userProgrammeData == null ||
+		 * !userProgrammeData.getUser().getId().equals(userId)) {
+		 * throw new IllegalArgumentException("Invalid week ID or unauthorized access");
+		 * }
+		 */
+
+		// Calculate total rest and workout days
+		long totalRestDay = weekData.getDayData().stream().filter(
+				dayData -> dayData.getDay() != null && dayData.getDay().getRestDay() != null && dayData.getDay().getRestDay())
+				.count();
+
+		long totalWorkoutDay = weekData.getDayData().stream().filter(dayData -> dayData.getDay() != null
+				&& (dayData.getDay().getRestDay() == null || !dayData.getDay().getRestDay())).count();
+
+		Long totalMoveDuration = weekData.getDayData().stream().filter(dayData -> dayData.getDay() != null)
+				.filter(dayData -> !Boolean.TRUE.equals(dayData.getDay().getRestDay()))
+				.flatMap(dayData -> dayData.getDay().getTimeSlots().stream()).filter(ts -> WORKOUT.equals(ts.getActivityType()))
+				.map(ts -> ts.getMoveWorkoutConfig()).filter(Objects::nonNull).mapToLong(cfg -> cfg.getTotalDurationMin())
+				.sum();
+		// Get week number and status
+		Long weekNumber = weekData.getWeek() != null ? weekData.getWeek().getWeek() : null;
+		String weekStatus = weekData.getStatus();
+
+		// Get cap configuration using existing MoveCapConfig
+		String level = userProgrammeData.getProgramme().getLevel();
+		MoveCapConfiguration capConfig = moveCapConfig.getByLevel(level);
+
+		String userProfilePic = null;
+		if (userProgrammeData != null && userProgrammeData.getUser() != null) {
+			userProfilePic = userProgrammeData.getUser().getProfilePic();
+		}
+
+		return WeekResponseDTO.builder().weekData(programmeDataMapper.toWeekDataDTO(weekData))
+				.totalRestDay((int) totalRestDay).totalWorkoutDay((int) totalWorkoutDay).weekNumber(weekNumber)
+				.weekStatus(weekStatus).userProfilePic(userProfilePic).capConfig(capConfig).totalMoveDuration(totalMoveDuration)
+				.build();
+	}
+
+	private void activateWeek(List<UserTrainingProgrammeScheduleDayData> userDaysData) {
+		userDaysData.sort(Comparator.comparing(d -> d.getDay().getDay()));
+		boolean activeDayAssigned = false;
+		for (UserTrainingProgrammeScheduleDayData day : userDaysData) {
+			String status;
+			log.info("day order id:{} order:{}", day.getId(), day.getDay());
+			if (!activeDayAssigned) {
+				if (day.getDay().getRestDay()) {
+					status = "COMPLETED";
+				} else {
+					status = "ACTIVE";
+					activeDayAssigned = true;
+				}
+			} else {
+				status = "LOCKED";
+			}
+			day.setStatus(status);
+			if (day.getTimeSlotData() != null) {
+				for (UserTrainingProgrammeScheduleTimeSlotData slot : day.getTimeSlotData()) {
+					slot.setStatus(status);
+				}
+			}
+		}
+		dayDataRepository.saveAll(userDaysData);
 	}
 
 }
