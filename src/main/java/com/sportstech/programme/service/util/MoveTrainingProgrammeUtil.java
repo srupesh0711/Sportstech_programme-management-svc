@@ -454,11 +454,14 @@ public class MoveTrainingProgrammeUtil {
 		UserTrainingProgrammeScheduleDayData userActiveDayData = dayDataRepository
 				.findById(activeProgrammeDTO.getUserActiveDayId())
 				.orElseThrow(() -> new IllegalArgumentException("Day data not found"));
-		log.info("session completion current day:{},  historyId : {}", userActiveDayData.getId(), historyId);
+		log.info("session completion current day:{}, current-week:{},  historyId : {}", userActiveDayData.getId(),
+				userActiveDayData.getWeekData().getId(), historyId);
 		userActiveDayData.setStatus("COMPLETED");
 		userActiveDayData.getTimeSlotData().forEach(ts -> ts.setStatus("COMPLETED"));
 		userActiveDayData.getTimeSlotData().forEach(ts -> ts.setWorkoutHistoryId(historyId));
-		dayDataRepository.save(userActiveDayData);
+		userActiveDayData = dayDataRepository.save(userActiveDayData);
+		log.info("session completion current day:{}, current-week:{}, latest status:{}", userActiveDayData.getId(),
+				userActiveDayData.getWeekData().getId(), userActiveDayData.getStatus());
 		notificationUtil.deleteMissedSessionNotificationSchedule(
 				userActiveDayData.getTimeSlotData().get(0).getDayData().getWeekData().getUserTrainingProgrammeData());
 
@@ -471,10 +474,14 @@ public class MoveTrainingProgrammeUtil {
 			UserTrainingProgrammeScheduleWeekData userWeekData = weekDataRepository
 					.findById(nextLockedTimeSlot.get().getWeekid())
 					.orElseThrow(() -> new IllegalArgumentException("Week data not found"));
+
+			log.info("session completion unlockNextDay locked-current-week:{}, current-week:{}, latest status:{}",
+					nextLockedTimeSlot.get().getWeekid(), userWeekData.getId(), userWeekData.getStatus());
+
 			List<UserTrainingProgrammeScheduleDayData> days = userWeekData.getDayData();
 			days.sort(Comparator.comparing(d -> d.getDay().getDay()));
 			for (UserTrainingProgrammeScheduleDayData dayData : days) {
-				log.info("unlockNextDay order id:{} order:{}", dayData.getId(), dayData.getDay());
+				log.info("unlockNextDay order id:{} order:{}", dayData.getId(), dayData.getDay().getDay());
 				// REST DAY → auto complete
 				if (Boolean.TRUE.equals(dayData.getDay().getRestDay())) {
 					if ("LOCKED".equalsIgnoreCase(dayData.getStatus())) {
@@ -486,10 +493,8 @@ public class MoveTrainingProgrammeUtil {
 					log.info("session completion completed dayId:{}", dayData.getId());
 					continue;
 				}
-				log.info("session completion unlock next day:{}", dayData.getId());
 				dayData.setStatus("ACTIVE");
 				dayData.getTimeSlotData().get(0).setStatus("ACTIVE");
-				// added start scheduler- for missed move session notification
 				notificationUtil.scheduleMissedMoveSessionNotification(dayData.getWeekData().getUserTrainingProgrammeData());
 				break;
 			}
