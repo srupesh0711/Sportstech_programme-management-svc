@@ -642,7 +642,8 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		if (nextLockedTimeSlot.isPresent()) {
 			updateNextWeek(nextLockedTimeSlot.get().getWeekid(), newWeekSession, newWeekDuration, moveQuickStartId);
 			// start notification for next week
-			Optional<UserTrainingProgrammeData> userTrainingprogrammeData = programmeDataRepository.findActiveProgram(userId);
+			Optional<UserTrainingProgrammeData> userTrainingprogrammeData = programmeDataRepository
+					.findById(nextLockedTimeSlot.get().getUserdataid());
 			userTrainingprogrammeData.ifPresent(programmeData -> {
 				log.info("Scheduling notification for active programme while unlocking  next week: {}", programmeData.getId());
 				notificationUtil.scheduleMissedMoveSessionNotification(programmeData);

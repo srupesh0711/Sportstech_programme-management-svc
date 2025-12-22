@@ -145,7 +145,7 @@ public interface UserTrainingProgrammeScheduleTimeSlotDataRepository
 			JOIN training_programme_schedule_week tpsw
 			    ON tpsw.id = tpsd.week_id
 			JOIN user_training_programme_data utpd
-			    ON utpd.programme_id = tpsw.programme_id AND utpd.status = 'ACTIVE'
+			    ON utpd.programme_id = tpsw.programme_id
 			JOIN user_training_programme_schedule_time_slot_data utptsd
 			    ON utptsd.time_slot_id = tpsts.id
 			JOIN training_programme tp
@@ -157,6 +157,9 @@ public interface UserTrainingProgrammeScheduleTimeSlotDataRepository
 
 			WHERE tpsts.move_workout_config_id = :moveConfigId
 			  AND tpsts.activity_type = 'WORKOUT'
+			  AND utpd.status = 'ACTIVE'
+			  AND utpswd.status = 'ACTIVE'
+			  AND utpsdd.status = 'ACTIVE'
 
 			GROUP BY
 			    utpd.id,
