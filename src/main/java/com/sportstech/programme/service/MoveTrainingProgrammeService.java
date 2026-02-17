@@ -30,4 +30,6 @@ public interface MoveTrainingProgrammeService {
 
 	String skipRecommendedWeek();
 
+	void stopDay0Nudge(Long userTrainingProgrammeDataId);
+
 }
