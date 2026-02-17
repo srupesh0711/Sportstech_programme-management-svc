@@ -6,9 +6,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 
 import com.sportstech.config.response.MobileResponseData;
+import com.sportstech.programme.service.util.TrainingPlanReminderNotificationHelper;
 import org.apache.commons.lang3.StringUtils;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
@@ -45,6 +47,7 @@ import com.sportstech.programme.jpa.repository.UserRepository;
 import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeDataRepository;
 import com.sportstech.programme.service.TrainingProgrammeService;
 import com.sportstech.programme.service.util.AuthJwtUtil;
+import com.sportstech.programme.service.util.InactivityNotificationHelper;
 import com.sportstech.programme.service.util.TrainingProgrammeUtil;
 
 import lombok.extern.slf4j.Slf4j;
@@ -88,6 +91,12 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Autowired
 	private TrainingProgrammeUtil trainingProgrammeUtil;
+
+	@Autowired
+	private TrainingPlanReminderNotificationHelper reminderHelper;
+
+	@Autowired
+	private InactivityNotificationHelper inactivityNotificationHelper;
 
 	@Override
 	public TrainingProgramme create(TrainingProgramme trainingProgramme) {
@@ -139,6 +148,11 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 
 	@Override
 	public void delete(Long id) {
+		trainingProgrammeRepository.findById(id).ifPresent(p -> {
+			if (p.getUserId() != null) {
+				inactivityNotificationHelper.cancelInactivityNotification(p.getUserId());
+			}
+		});
 		trainingProgrammeRepository.deleteById(id);
 	}
 
@@ -310,6 +324,7 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 				shouldGenerate = true;
 				log.info("Profile updated for user {}, deleted existing programs and regenerating", userId);
 			} else if ("AI-COACH".equals(requestType)) {
+				trainingProgrammeRepository.findByUserId(userId).forEach(trainingProgrammeRepository::delete);
 				shouldGenerate = true;
 				log.info("AI-COACH request for user {}, deleted existing programs and regenerating", userId);
 			} else {
@@ -346,10 +361,23 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 						log.debug("Saved training program {} for user {}", savedProgramme.getId(), userId);
 					}
 					log.info("Successfully generated and saved {} training programs for user {}", saved.size(), userId);
+					if ("AI-COACH".equals(requestDTO.getType()) && !saved.isEmpty()) {
+						try {
+							trainingProgrammeUtil.sendNotificationForAITrainingProgrammegeneration();
+							String language = AuthUtil.getUserPrincipal().getLanguage();
+							scheduleTrainingPlanReminder(userId, language);
+							inactivityNotificationHelper.scheduleInactivityNotification(userId, language);
+							log.info("Notifications triggered for AI-COACH flow, userId={}", userId);
+						} catch (Exception e) {
+							log.error("Failed to trigger notifications for AI-COACH flow for user {}. This is non-blocking.", userId,
+									e);
+						}
+					}
 				} else {
 					log.warn("Training program generation failed or returned no data for user {}", userId);
 				}
 			}
+			log.info("PROGRAMME-AI NOTIFICATION Flow completed userId={}", userId);
 		} catch (Exception e) {
 			log.error("Exception during add/update of training programmes for user {}", userId, e);
 			throw new RuntimeException("Error processing training programmes: " + e.getMessage(), e);
@@ -555,6 +583,21 @@ public class TrainingProgrammeServiceImpl implements TrainingProgrammeService {
 			log.error("Error while invoking Training Program API", e);
 			throw e;
 		}
+	}
+
+	private void scheduleTrainingPlanReminder(Long userId, String language) {
+		String authToken = AuthUtil.getAuthToken();
+		CompletableFuture.runAsync(() -> {
+			try {
+				AuthUtil.setSecurityContext(authToken);
+				reminderHelper.cancelReminder(userId);
+				log.info("Cancelled existing training plan reminder for userId={}", userId);
+				reminderHelper.scheduleTrainingPlanReminder(userId, language);
+				log.info("Successfully scheduled new training plan reminder for userId={}", userId);
+			} catch (Exception ex) {
+				log.error("Failed to schedule training plan reminder asynchronously for userId={}", userId, ex);
+			}
+		});
 	}
 
 }
