@@ -81,10 +81,14 @@ public interface TrainingProgrammeRepository extends SportstechRepository<Traini
 	List<TrainingProgramme> findByUserId(@Param("userId") Long userId);
 
 	@Query(value = """
-			SELECT fb.token
-			FROM firebase_token fb
-			LEFT JOIN user_activity ua ON ua.id = fb.user_activity_id
-			WHERE user_id = :userId
+			SELECT t2.token
+			FROM user_activity t1
+			JOIN firebase_token t2 ON t1.id = t2.user_activity_id
+			WHERE t1.user_id = :userId
+			  AND t2.token != ''
+			  AND t2.token IS NOT NULL
+			ORDER BY t2.created_date DESC
+			LIMIT 1
 			""", nativeQuery = true)
 	List<String> getUserDeviceToken(@Param("userId") Long userId);
 

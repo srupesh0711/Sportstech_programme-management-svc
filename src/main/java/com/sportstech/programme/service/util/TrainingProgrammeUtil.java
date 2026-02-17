@@ -130,4 +130,15 @@ public class TrainingProgrammeUtil {
 		}
 	}
 
+	public List<String> fetchDeviceTokens(Long userId) {
+		try {
+			log.info("Fetching device tokens for userId={} from repository", userId);
+
+			return trainingProgrammeRepository.getUserDeviceToken(userId);
+		} catch (Exception e) {
+			log.error("Failed to fetch device tokens for userId={}. Reason: {}", userId, e.getMessage());
+			return List.of();
+		}
+	}
+
 }

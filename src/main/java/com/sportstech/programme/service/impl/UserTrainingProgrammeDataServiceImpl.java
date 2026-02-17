@@ -10,6 +10,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
+import com.sportstech.programme.service.util.*;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -61,9 +62,6 @@ import com.sportstech.programme.jpa.repository.data.UserTrainingProgrammeSchedul
 import com.sportstech.programme.jpa.repository.dto.UserTimeSlotDataDTO;
 import com.sportstech.programme.jpa.repository.view.UserTrainingProgrammeViewRepository;
 import com.sportstech.programme.service.UserTrainingProgrammeDataService;
-import com.sportstech.programme.service.util.MoveCapConfig;
-import com.sportstech.programme.service.util.NotificationUtil;
-import com.sportstech.programme.service.util.TrainingProgrammeUtil;
 import com.sportstech.programme.service.util.dto.MoveCapConfiguration;
 
 import lombok.extern.slf4j.Slf4j;
@@ -113,6 +111,12 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 
 	@Value("${equipment.svc.url}")
 	private String equipmentManagementServiceUrl;
+
+	@Autowired
+	private TrainingPlanReminderNotificationHelper reminderHelper;
+
+	@Autowired
+	private InactivityNotificationHelper inactivityNotificationHelper;
 
 	@Value("${kafka.topic.notification.schedule.trigger}")
 	private String trainingProgrammeNotificationScheduleTriggerTopic;
@@ -177,6 +181,9 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		trainingProgramme.getAnalytics().setStartedCount(trainingProgramme.getAnalytics().getStartedCount() + 1);
 		trainingProgrammeRepository.save(trainingProgramme);
 
+		String language = AuthUtil.getUserPrincipal().getLanguage();
+		inactivityNotificationHelper.scheduleInactivityNotification(userId, language);
+
 		// TODO: Start User Inactive Schedule
 		notificationUtil.scheduleUserInactiveNotification(userTrainingProgrammeData);
 
@@ -185,6 +192,12 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 		} catch (Exception e) {
 			log.error("Could not send programme started notification for user training programme",
 					userTrainingProgrammeData.getId());
+		}
+		try {
+			reminderHelper.cancelReminder(userId);
+			log.info("Cancelled Training Plan Reminder for user {}", userId);
+		} catch (Exception e) {
+			log.error("Error confirming cancellation of training plan reminder", e);
 		}
 
 		return getOne(userTrainingProgrammeData.getId());
@@ -212,7 +225,7 @@ public class UserTrainingProgrammeDataServiceImpl implements UserTrainingProgram
 				});
 		trainingProgramme.getAnalytics().setCancelledCount(trainingProgramme.getAnalytics().getCancelledCount() + 1);
 		trainingProgrammeRepository.save(trainingProgramme);
-
+		inactivityNotificationHelper.cancelInactivityNotification(userId);
 		// TODO: Delete User Inactive Schedule
 		notificationUtil.deleteInactiveNotificationSchedule(userTrainingProgrammeData);
 		// TODO: if the type = AI-RECOMMENDED, invoke add training programme method

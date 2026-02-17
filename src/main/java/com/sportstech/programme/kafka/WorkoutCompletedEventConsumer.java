@@ -2,6 +2,7 @@ package com.sportstech.programme.kafka;
 
 import java.util.Optional;
 
+import com.sportstech.programme.service.util.InactivityNotificationHelper;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -56,6 +57,9 @@ public class WorkoutCompletedEventConsumer extends AbstractKafkaConsumer<Workout
 	private String trainingProgrammeChallengeCompletedTopic;
 
 	@Autowired
+	private InactivityNotificationHelper inactivityNotificationHelper;
+
+	@Autowired
 	private NotificationUtil notificationUtil;
 
 	final private String ACTIVE = "ACTIVE";
@@ -75,6 +79,8 @@ public class WorkoutCompletedEventConsumer extends AbstractKafkaConsumer<Workout
 			timeSlotData.setStatus(COMPLETED);
 			timeSlotData.setWorkoutHistoryId(event.getData().getWorkoutHistoryId());
 			timeSlotDataRepository.save(timeSlotData);
+			String language = AuthUtil.getUserPrincipal().getLanguage();
+			inactivityNotificationHelper.scheduleInactivityNotification(userId, language);
 
 			// TODO: Update Inactivity Schedule
 			notificationUtil
@@ -220,6 +226,7 @@ public class WorkoutCompletedEventConsumer extends AbstractKafkaConsumer<Workout
 						});
 				trainingProgramme.getAnalytics().setCompletedCount(trainingProgramme.getAnalytics().getCompletedCount() + 1);
 				trainingProgrammeRepository.save(trainingProgramme);
+				inactivityNotificationHelper.cancelInactivityNotification(userId);
 
 				// TODO: Stop Inactivity Schedule
 				notificationUtil.deleteInactiveNotificationSchedule(programmeData.get());
