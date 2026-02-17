@@ -55,7 +55,7 @@ public class TrainingPlanReminderNotificationHelper {
 	private int repeatCount;
 
 	@Value("${training.plan.reminder.repeat.interval.minutes:60}")
-	private long repeatIntervalHours;
+	private long repeatIntervalMins;
 
 	public void scheduleTrainingPlanReminder(Long userId, String language) {
 
@@ -70,9 +70,6 @@ public class TrainingPlanReminderNotificationHelper {
 				return;
 			}
 
-			// Instant startTime = Instant.now().plus(delayMinutes,
-			// ChronoUnit.MINUTES).atZone(ZoneId.of("Europe/Berlin"))
-			// .withHour(18).withMinute(0).withSecond(0).withNano(0).toInstant();
 			Instant startTime = Instant.now().plus(delayMinutes, ChronoUnit.MINUTES).atZone(ZoneId.of("Asia/Kolkata"))
 					.toInstant();
 
@@ -93,7 +90,7 @@ public class TrainingPlanReminderNotificationHelper {
 
 			SchedulerJobInfo jobInfo = SchedulerJobInfo.builder().jobName(jobName).jobGroup(jobGroup)
 					.description("Training Plan Reminder").startTime(startTime).cronJob(false).repeatCount(repeatCount)
-					.repeatTime(repeatIntervalHours * 60 * 1000).triggerTopic(notificationSchedulerTopic).jobDataMap(event)
+					.repeatTime(repeatIntervalMins * 60 * 1000).triggerTopic(notificationSchedulerTopic).jobDataMap(event)
 					.build();
 
 			schedulerUtils.scheduleJob(jobInfo);
