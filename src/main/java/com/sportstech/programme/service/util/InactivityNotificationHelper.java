@@ -59,7 +59,7 @@ public class InactivityNotificationHelper {
 	@Value("${notification.push.inactivity.reminder.fr}")
 	private String templateFr;
 
-	@Value("${inactivity.notification.reminder.delay.minutes:10080}")
+	@Value("${inactivity.notification.reminder.delay.minutes}")
 	private int delayMinutes;
 
 	@Value("${inactivity.notification.reminder.repeat.interval.minutes:10080}")
