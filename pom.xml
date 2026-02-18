@@ -17,11 +17,11 @@
 		<java.version>17</java.version>
 		<spring-cloud.version>2022.0.4</spring-cloud.version>
 		<stl-config.version>0.0.49</stl-config.version>
-		<programme-model-library.version>0.0.16-SNAPSHOT-SMOVE-adherence-5</programme-model-library.version>
+		<programme-model-library.version>0.0.16-SNAPSHOT-6</programme-model-library.version>
 		<communication-model-library.version>0.0.18</communication-model-library.version>
 		<common-utils.version>0.0.23</common-utils.version>
-		<user-model-library.version>0.0.47-common-4</user-model-library.version>
-		<workout-model-library.version>0.0.41-SNAPSHOT-SMOVE-adherence-3</workout-model-library.version>
+		<user-model-library.version>0.0.46</user-model-library.version>
+		<workout-model-library.version>0.0.41-SNAPSHOT-4</workout-model-library.version>
 	</properties>
 	
 	 <dependencyManagement>

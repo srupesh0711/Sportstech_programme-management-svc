@@ -9,8 +9,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -108,8 +106,6 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 	private final UserTrainingProgrammeScheduleTimeSlotDataRepository timeSlotDataRepository;
 
 	private final NotificationUtil notificationUtil;
-
-	private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
 	@Value("${workout.config.warmup.duration}")
 	private Long warmupDuration;
