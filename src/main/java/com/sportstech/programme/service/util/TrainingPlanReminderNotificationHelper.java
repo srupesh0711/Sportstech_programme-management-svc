@@ -70,8 +70,13 @@ public class TrainingPlanReminderNotificationHelper {
 				return;
 			}
 
-			Instant startTime = Instant.now().plus(delayMinutes, ChronoUnit.MINUTES).atZone(ZoneId.of("Asia/Kolkata"))
-					.toInstant();
+			Instant startTime = Instant.now().plus(delayMinutes, ChronoUnit.MINUTES).atZone(ZoneId.of("Europe/Berlin"))
+					.withHour(18).withMinute(0).withSecond(0).withNano(0).toInstant();
+
+			if (startTime.isBefore(Instant.now())) {
+				startTime = Instant.now().plus(1, ChronoUnit.DAYS).atZone(ZoneId.of("Europe/Berlin")).withHour(18).withMinute(0)
+						.withSecond(0).withNano(0).toInstant();
+			}
 
 			Map<String, String> templateMap = Map.of("en", templateEn, "de", templateDe, "fr", templateFr);
 

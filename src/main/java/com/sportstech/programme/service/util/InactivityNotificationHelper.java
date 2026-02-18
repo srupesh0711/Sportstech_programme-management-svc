@@ -99,15 +99,15 @@ public class InactivityNotificationHelper {
 				return;
 			}
 
-			Instant startTime = lastActivityTime.plus(delayMinutes, ChronoUnit.MINUTES).atZone(ZoneId.of("Asia/Kolkata"))
+			Instant startTime = lastActivityTime.plus(delayMinutes, ChronoUnit.MINUTES).atZone(ZoneId.of("Europe/Berlin"))
 					.toInstant();
 
 			if (eveningOnly) {
-				startTime = startTime.atZone(ZoneId.of("Asia/Kolkata")).withHour(18).withMinute(0).withSecond(0).withNano(0)
+				startTime = startTime.atZone(ZoneId.of("Europe/Berlin")).withHour(18).withMinute(0).withSecond(0).withNano(0)
 						.toInstant();
 
 				if (startTime.isBefore(Instant.now())) {
-					startTime = Instant.now().plus(1, ChronoUnit.DAYS).atZone(ZoneId.of("Asia/Kolkata")).withHour(18)
+					startTime = Instant.now().plus(1, ChronoUnit.DAYS).atZone(ZoneId.of("Europe/Berlin")).withHour(18)
 							.withMinute(0).withSecond(0).withNano(0).toInstant();
 				}
 			}
