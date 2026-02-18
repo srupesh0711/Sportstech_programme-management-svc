@@ -895,10 +895,6 @@ public class NotificationUtil {
 	private void scheduleUsualTimeNotificationJob(UserTrainingProgrammeData programmeData, Instant startTime) {
 		List<String> deviceTokens = trainingProgrammeViewRepository.getDeviceTokenDetails(programmeData.getUser().getId())
 				.stream().filter(Objects::nonNull).map(dto -> dto.getToken()).collect(Collectors.toList());
-
-		// List<String> deviceTokens = List.of(
-		// "f90Zyk1jSR24yh_iNKSGJF:APA91bHD3bEZ5diZtks79ADSLUzK5xvt8P-pu7hcWHN95-0i-UGHl4toM5zK9MKkqzwPxwwoFfsBXmKJ5WDcrn_kmxuwS40XnDv-saqdhNmnkzr8LyO7JyQ");
-
 		if (CollectionUtils.isNotEmpty(deviceTokens)) {
 			String jobName = String.format("usual-time-%d-%d", programmeData.getProgramme().getId(),
 					programmeData.getUser().getId());
