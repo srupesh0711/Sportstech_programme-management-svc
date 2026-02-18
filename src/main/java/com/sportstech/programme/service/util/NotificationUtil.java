@@ -1097,7 +1097,7 @@ public class NotificationUtil {
 		String jobName = String.format("inactivity-48h-%d-%d", programmeData.getUser().getId(), programmeData.getId());
 		String jobGroup = "48-hour-inactivity-reminder";
 
-		Map<String, String> templateKeyMap = Map.of("en", inactivity48HourKeyEn, "de", inactivity48HourKeyDe);
+		Map<String, String> templateKeyMap = Map.of("en", inactivity48HourKeyEn, "de", inactivity48HourKeyDe,"fr",inactivity48HourKeyDe);
 		String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeyMap);
 
 		Map<String, String> notificationData = new HashMap<>();
