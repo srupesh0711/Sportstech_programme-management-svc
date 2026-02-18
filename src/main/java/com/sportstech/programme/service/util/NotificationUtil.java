@@ -548,9 +548,6 @@ public class NotificationUtil {
 					.templateKey(templateKey).actionType("INTERNAL_REDIRECTION").actionData(actionData)
 					.templateKeys(templateKeyList).build();
 
-			jobData.getData().put("type", "active_training_plan");
-			jobData.getData().put("notification_type", NOTIFICATION_TYPE_DAY0);
-
 			SchedulerEventData<SendPushNotificationRequestDTO> data = SchedulerEventData
 					.<SendPushNotificationRequestDTO>builder().jobName(jobName).jobGroup(jobGroup).jobData(jobData).build();
 
