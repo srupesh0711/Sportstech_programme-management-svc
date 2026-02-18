@@ -612,13 +612,17 @@ public class NotificationUtil {
 				return;
 			}
 
-			Map<String, String> data = new HashMap<>();
-			data.put("type", "progress_scaling");
-			data.put("action", "redirect_to_plan");
-			data.put("user_programme_id", programmeData.getId().toString());
+			Map<String, String> programeData = new HashMap<>();
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+			programeData.put("type", "MOVE_TRAINING_PROGRAMME");
 
-			SendPushNotificationRequestDTO request = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(deviceTokens).data(data).build();
+			Map<String, Object> actionData = new HashMap<>();
+			actionData.put("type", "MOVE_TRAINING_PROGRAMME");
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+
+			SendPushNotificationRequestDTO request = SendPushNotificationRequestDTO.builder().deviceTokens(deviceTokens)
+					.user(User.builder().id(programmeData.getUser().getId()).build()).silent(false).data(programeData)
+					.templateKey(templateKey).actionType("INTERNAL_REDIRECTION").actionData(actionData).build();
 
 			communicationUtils.sendPushNotification(request);
 			log.info("Progress scaling notification sent - user: {}, action: {}, WRS: {}", programmeData.getUser().getId(),
@@ -667,13 +671,17 @@ public class NotificationUtil {
 				return;
 			}
 
-			SendPushNotificationRequestDTO request = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(deviceTokens).build();
+			Map<String, String> programeData = new HashMap<>();
+			programeData.put("userProgrammeId", userTrainingProgramme.getId().toString());
+			programeData.put("type", "MOVE_TRAINING_PROGRAMME");
 
-			request.getData().put("type", "active_training_plan");
-			request.getData().put("notification_type", NOTIFICATION_TYPE_ALMOST_THERE);
-			request.getData().put("userId", String.valueOf(userTrainingProgramme.getUser().getId()));
-			request.getData().put("programmeId", String.valueOf(userTrainingProgramme.getProgramme().getId()));
+			Map<String, Object> actionData = new HashMap<>();
+			actionData.put("type", "MOVE_TRAINING_PROGRAMME");
+			programeData.put("userProgrammeId", userTrainingProgramme.getId().toString());
+
+			SendPushNotificationRequestDTO request = SendPushNotificationRequestDTO.builder().deviceTokens(deviceTokens)
+					.user(User.builder().id(userTrainingProgramme.getUser().getId()).build()).silent(false).data(programeData)
+					.templateKey(templateKey).actionType("INTERNAL_REDIRECTION").actionData(actionData).build();
 
 			communicationUtils.sendPushNotification(request);
 
