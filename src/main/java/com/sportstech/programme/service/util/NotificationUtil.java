@@ -534,9 +534,19 @@ public class NotificationUtil {
 			Map<String, String> templateKeys = Map.of("en", day0NudgeTemplateKeyEn, "de", day0NudgeTemplateKeyDe, "fr",
 					day0NudgeTemplateKeyDe);
 			String templateKey = communicationUtils.pickTemplateByLang(authUtil.getLanguage(), templateKeys);
+			List<String> templateKeyList = new ArrayList<>(templateKeys.values());
+			Map<String, String> programeData = new HashMap<>();
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+			programeData.put("type", "MOVE_TRAINING_PROGRAMME");
 
-			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().templateKey(templateKey)
-					.deviceTokens(deviceTokens).build();
+			Map<String, Object> actionData = new HashMap<>();
+			actionData.put("type", "MOVE_TRAINING_PROGRAMME");
+			programeData.put("userProgrammeId", programmeData.getId().toString());
+
+			SendPushNotificationRequestDTO jobData = SendPushNotificationRequestDTO.builder().deviceTokens(deviceTokens)
+					.user(User.builder().id(programmeData.getUser().getId()).build()).silent(false).data(programeData)
+					.templateKey(templateKey).actionType("INTERNAL_REDIRECTION").actionData(actionData)
+					.templateKeys(templateKeyList).build();
 
 			jobData.getData().put("type", "active_training_plan");
 			jobData.getData().put("notification_type", NOTIFICATION_TYPE_DAY0);
