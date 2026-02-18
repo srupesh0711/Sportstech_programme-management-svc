@@ -2,7 +2,6 @@ package com.sportstech.programme.service.util;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -10,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import org.redisson.api.RLock;
@@ -17,6 +18,7 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.client.HttpClientErrorException;
 
 import com.sportstech.config.util.AuthUtil;
 import com.sportstech.model.common.File;
@@ -29,6 +31,7 @@ import com.sportstech.model.programme.TrainingProgrammeScheduleTimeSlot;
 import com.sportstech.model.programme.TrainingProgrammeScheduleWeek;
 import com.sportstech.model.programme.data.UserTrainingProgrammeData;
 import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleDayData;
+import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleTimeSlotData;
 import com.sportstech.model.programme.data.UserTrainingProgrammeScheduleWeekData;
 import com.sportstech.model.workout.Workout;
 import com.sportstech.model.workout.kafka.WorkoutSessionCompletedEventData;
@@ -48,6 +51,8 @@ import com.sportstech.programme.service.util.dto.MoveProgrammeDefaultScore;
 import com.sportstech.programme.service.util.dto.MoveProgrammeLevelTransitionDTO;
 import com.sportstech.programme.service.util.dto.MoveProgrammeProgressScalingRuleDTO;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -81,6 +86,11 @@ public class MoveTrainingProgrammeUtil {
 	private final NotificationUtil notificationUtil;
 
 	private final WorkoutManagementClient workoutManagementClient;
+
+	@PersistenceContext
+	private EntityManager entityManager;
+
+	private final ExecutorService executor = Executors.newFixedThreadPool(4);
 
 	@Value("${workout.config.warmup.duration}")
 	private Long warmupDuration;
@@ -187,7 +197,6 @@ public class MoveTrainingProgrammeUtil {
 				week.setDays(days);
 				weekList.add(week);
 			}
-
 			programme.setSchedule(weekList);
 			trainingProgrammeRepository.save(programme);
 		} catch (Exception e) {
@@ -197,23 +206,13 @@ public class MoveTrainingProgrammeUtil {
 	}
 
 	public int calculateAdherenceScore(double adherencePercentage) {
-		Long startTime2c = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry2c :{}", startTime2c);
 		if (adherencePercentage >= 94 && adherencePercentage <= 100) {
-			Long startTime2d = Instant.now().toEpochMilli();
-			log.info("session completion calculateAvgWRS entry2d :{}", startTime2d - startTime2c);
 			return 5;
 		} else if (adherencePercentage >= 87) {
-			Long startTime2d = Instant.now().toEpochMilli();
-			log.info("session completion calculateAvgWRS entry2d :{}", startTime2d - startTime2c);
 			return 3;
 		} else if (adherencePercentage >= 80) {
-			Long startTime2d = Instant.now().toEpochMilli();
-			log.info("session completion calculateAvgWRS entry2d :{}", startTime2d - startTime2c);
 			return 1;
 		}
-		Long startTime2d = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry2d :{}", startTime2d - startTime2c);
 		return 0; // below 80%
 	}
 
@@ -232,6 +231,7 @@ public class MoveTrainingProgrammeUtil {
 		return config;
 	}
 
+	@Transactional
 	public void updateWorkoutPosition(WorkoutSessionCompletedEventData data, String source) {
 		log.info("session completion source:{}", source);
 		Long uesrId = AuthUtil.getUserPrincipal().getUserId();
@@ -249,7 +249,9 @@ public class MoveTrainingProgrammeUtil {
 					.findActiveProgrammeAndAvgScore(data.getMoveConfigId());
 			if (workoutPosition.getIsMiddleOfWeek()) {
 				log.info("session completion is middle of the week");
-				completeCurrentDay(activeProgrammeScore, data.getWorkoutHistoryId());
+				completeCurrentDay(activeProgrammeScore, data);
+				entityManager.flush();
+				entityManager.clear();
 				unlockNextDay();
 
 			} else if (workoutPosition.getIsLastFirst3Weeks()) {
@@ -265,8 +267,21 @@ public class MoveTrainingProgrammeUtil {
 					if ("COMPLETED".equalsIgnoreCase(dayData.getStatus())) {
 						continue;
 					}
-					dayData.getTimeSlotData().forEach(ts -> ts.setWorkoutHistoryId(data.getWorkoutHistoryId()));
-					log.info("session completion historyId : {}", data.getWorkoutHistoryId());
+					if (data.getPlannedMainWorkoutDuration() != null && data.getPlannedMainWorkoutDuration() > 0) {
+						log.info("completed main workout duration from complete current day method {}",
+								data.getCompletedMainWorkoutDuration());
+						double adherence = calculateEffortAdjustedAdherence(data.getPlannedMainWorkoutDuration(),
+								data.getCompletedMainWorkoutDuration(), data.getAvgSpeed(), data.getAvgIncline());
+						dayData.getTimeSlotData().forEach(ts -> {
+							ts.setWorkoutHistoryId(data.getWorkoutHistoryId());
+							ts.setAdherencePercentage(adherence);
+						});
+					} else {
+						log.info("Skipping adherence calculation in updateWorkoutPosition as duration data is missing");
+						dayData.getTimeSlotData().forEach(ts -> {
+							ts.setWorkoutHistoryId(data.getWorkoutHistoryId());
+						});
+					}
 					break;
 				}
 				userTrainingProgrammeData.setIsWeekFeedbackPending(true);
@@ -284,12 +299,8 @@ public class MoveTrainingProgrammeUtil {
 				log.info("session completion current plan updated");
 				boolean planLimitReached = planLimit(userTrainingProgrammeData, lastWeekData);
 				log.info("session completion planLimitReached:{}", planLimitReached);
-				Long startTime = Instant.now().toEpochMilli();
-				log.info("session completion calculateAvgWRS start :{} ", startTime);
 				BigDecimal avgWRS = calculateAvgWRS(userTrainingProgrammeData);
 
-				Long endTime = Instant.now().toEpochMilli();
-				log.info("session completion calculateAvgWRS end :{} ", endTime - startTime);
 				log.info("session completion avgWRS:{} ", avgWRS);
 				MoveProgrammeLevelTransitionDTO levelTransition = levelTransitionConfig.getConfigurationForLevel(
 						userTrainingProgrammeData.getProgramme().getLevel(), avgWRS != null ? avgWRS.doubleValue() : 0.0);
@@ -334,8 +345,8 @@ public class MoveTrainingProgrammeUtil {
 							}
 						}
 					}
-					log.info("session completion new duration : {} {}", newSession, newDuration);
 				}
+				log.info("session completion new duration : {} {}", newSession, newDuration);
 				recommendedProgramme.setDuration(newDuration);
 				recommendedProgramme.setSession(newSession);
 				generateDefaultPlan(data.getWorkoutId(), recommendedProgramme, recommendedCap, "MOVE_RECOMMENDED",
@@ -362,7 +373,6 @@ public class MoveTrainingProgrammeUtil {
 		int lastWeekDuration = lastweekData.getWeek().getRecommendedDuration();
 		int lastWeekSession = lastweekData.getWeek().getRecommendedSession();
 		MoveCapConfiguration recommendedCap = moveCapConfig.getByLevel(level);
-		log.info("session completion recommendedCap:{}", recommendedCap.getLevel());
 		if (lastWeekDuration == recommendedCap.getMaxDuration() && lastWeekSession == recommendedCap.getMaxSession()) {
 			return true;
 		}
@@ -371,22 +381,12 @@ public class MoveTrainingProgrammeUtil {
 
 	private BigDecimal calculateAvgWRS(UserTrainingProgrammeData userTrainingProgrammeData) {
 		Long userTrainingProgrammeId = userTrainingProgrammeData.getId();
-		Long startTime = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry :{} {}", startTime, userTrainingProgrammeId);
 		BigDecimal feedbackScore = BigDecimal.valueOf(userTrainingProgrammeData.getAvgScore());
-		Long startTime1 = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry1 :{}", startTime1 - startTime);
 		if (feedbackScore == null) {
 			feedbackScore = BigDecimal.ZERO;
 		}
-		Long startTime2 = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry2 :{}", startTime2 - startTime1);
 		int adherenceScore = adherenceScore(userTrainingProgrammeId);
-		Long startTime3 = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry3 :{}", startTime3 - startTime2);
 		BigDecimal adherenceBD = BigDecimal.valueOf(adherenceScore);
-		Long startTime4 = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry4 :{}", startTime4 - startTime3);
 		log.info("session completion calculateAvgWRS:{} {}", adherenceBD, feedbackScore);
 		return adherenceBD.multiply(BigDecimal.valueOf(0.7)) // 70% weight
 				.add(feedbackScore.multiply(BigDecimal.valueOf(0.3))) // 30% weight
@@ -395,19 +395,9 @@ public class MoveTrainingProgrammeUtil {
 
 	@Transactional(readOnly = true)
 	private int adherenceScore(Long userTrainingProgrammeId) {
-		Long startTime2a = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry2a :{}", startTime2a);
-		BigDecimal workoutCompletionPercentage = timeSlotDataRepository
-				.getMainWorkoutCompletionPercentage(userTrainingProgrammeId);
-		Long startTime2b = Instant.now().toEpochMilli();
-		log.info("session completion calculateAvgWRS entry2b :{}", startTime2b - startTime2a);
-		return calculateAdherenceScore(workoutCompletionPercentage.doubleValue());
-	}
-
-	public static boolean is80PercentMainCompleted(int warmUp, int mainWorkout, int coolDown, int elapsed) {
-		int mainElapsed = Math.max(0, elapsed - warmUp);
-		mainElapsed = Math.min(mainElapsed, mainWorkout);
-		return mainElapsed >= (mainWorkout * 0.80);
+		BigDecimal avgAdherencePercentage = timeSlotDataRepository.getAvgAdherencePercentage(userTrainingProgrammeId);
+		log.info("session completion adherence percentage:{}", avgAdherencePercentage);
+		return calculateAdherenceScore(avgAdherencePercentage.doubleValue());
 	}
 
 	public Workout getMoveQuickstartWorkout() {
@@ -431,7 +421,6 @@ public class MoveTrainingProgrammeUtil {
 		List<TrainingProgramme> programmeList = trainingProgrammeRepository.findMoveNewByUserId(userId);
 		List<Long> programmeIds = programmeList.stream().map(TrainingProgramme::getId).toList();
 		trainingProgrammeRepository.deleteAllById(programmeIds);
-		log.info("session completion deleted unused plans");
 	}
 
 	private int clamp(int value, int min, int max) {
@@ -448,23 +437,72 @@ public class MoveTrainingProgrammeUtil {
 			dayData.getTimeSlotData().forEach(ts -> ts.setStatus("COMPLETED"));
 			dayData.getTimeSlotData().forEach(ts -> ts.setWorkoutHistoryId(historyId));
 		}
+		weekDataRepository.save(userWeekData);
+		timeSlotDataRepository.flush();
 	}
 
-	private void completeCurrentDay(ActiveProgrammeWithScoreDTO activeProgrammeDTO, Long historyId) {
+	@Transactional
+	private void completeCurrentDay(ActiveProgrammeWithScoreDTO activeProgrammeDTO,
+			WorkoutSessionCompletedEventData data) {
+
+		Long historyId = data.getWorkoutHistoryId();
+
 		UserTrainingProgrammeScheduleDayData userActiveDayData = dayDataRepository
 				.findById(activeProgrammeDTO.getUserActiveDayId())
 				.orElseThrow(() -> new IllegalArgumentException("Day data not found"));
-		log.info("session completion current day:{}, current-week:{},  historyId : {}", userActiveDayData.getId(),
+
+		log.info("session completion current day:{}, current-week:{}, historyId:{}", userActiveDayData.getId(),
 				userActiveDayData.getWeekData().getId(), historyId);
+
 		userActiveDayData.setStatus("COMPLETED");
-		userActiveDayData.getTimeSlotData().forEach(ts -> ts.setStatus("COMPLETED"));
-		userActiveDayData.getTimeSlotData().forEach(ts -> ts.setWorkoutHistoryId(historyId));
+
+		if (data.getPlannedMainWorkoutDuration() != null && data.getPlannedMainWorkoutDuration() > 0) {
+			double adherence = calculateEffortAdjustedAdherence(data.getPlannedMainWorkoutDuration(),
+					data.getCompletedMainWorkoutDuration(), data.getAvgSpeed(), data.getAvgIncline());
+
+			userActiveDayData.getTimeSlotData().forEach(ts -> {
+				ts.setStatus("COMPLETED");
+				ts.setWorkoutHistoryId(historyId);
+				ts.setAdherencePercentage(adherence);
+			});
+		} else {
+			log.info("Skipping adherence calculation in completeCurrentDay as duration data is missing");
+			userActiveDayData.getTimeSlotData().forEach(ts -> {
+				ts.setStatus("COMPLETED");
+				ts.setWorkoutHistoryId(historyId);
+			});
+		}
+
+		List<UserTrainingProgrammeScheduleTimeSlotData> savedSlots = timeSlotDataRepository
+				.saveAll(userActiveDayData.getTimeSlotData());
+		log.info("Saved {} time slots", savedSlots.size());
+		savedSlots.forEach(ts -> log.info("Saved ts id:{} adherence:{}", ts.getId(), ts.getAdherencePercentage()));
 		userActiveDayData = dayDataRepository.save(userActiveDayData);
+
 		log.info("session completion current day:{}, current-week:{}, latest status:{}", userActiveDayData.getId(),
 				userActiveDayData.getWeekData().getId(), userActiveDayData.getStatus());
-		notificationUtil.deleteMissedSessionNotificationSchedule(
-				userActiveDayData.getTimeSlotData().get(0).getDayData().getWeekData().getUserTrainingProgrammeData());
+		UserTrainingProgrammeScheduleDayData finalUserActiveDayData = userActiveDayData;
+		UserTrainingProgrammeData programmeData = finalUserActiveDayData.getTimeSlotData().get(0).getDayData().getWeekData()
+				.getUserTrainingProgrammeData();
+		Long userId = programmeData.getUser().getId();
 
+		try {
+			notificationUtil.deleteUsualTimeNotificationJob(programmeData);
+			log.info("Deleted usual time reminder notification for user: {}", userId);
+		} catch (HttpClientErrorException.NotFound e) {
+			log.debug("already deleted usual time reminder notification for user {}", userId);
+		} catch (Exception e) {
+			log.error("Failed to delete usual time reminder for user: {}", userId, e);
+		}
+
+		try {
+			notificationUtil.delete48HourInactivityReminder(programmeData);
+			log.info("Deleted 48h inactivity notification for user: {}", userId);
+		} catch (HttpClientErrorException.NotFound e) {
+			log.debug("already deleted 48h inactivity notification for user {}", userId);
+		} catch (Exception e) {
+			log.error("Failed to delete 48h reminder for user: {}", userId, e);
+		}
 	}
 
 	private void unlockNextDay() {
@@ -495,11 +533,97 @@ public class MoveTrainingProgrammeUtil {
 				}
 				dayData.setStatus("ACTIVE");
 				dayData.getTimeSlotData().get(0).setStatus("ACTIVE");
-				notificationUtil.scheduleMissedMoveSessionNotification(dayData.getWeekData().getUserTrainingProgrammeData());
+				UserTrainingProgrammeData programmeData = dayData.getWeekData().getUserTrainingProgrammeData();
+				String authToken = AuthUtil.getAuthToken();
+				try {
+					notificationUtil.scheduleUsualTimeReminder(programmeData);
+					log.info("Usual time reminder scheduled for user: {}", userId);
+				} catch (HttpClientErrorException.NotFound e) {
+					log.debug("already deleted usual time reminder notification for user {}", userId);
+				} catch (Exception e) {
+					log.error("Failed to schedule usual time reminder for user: {}", userId, e);
+				}
+
+				try {
+					notificationUtil.schedule48HourInactivityReminder(programmeData);
+					log.info("48-hour inactivity reminder scheduled for user: {}", userId);
+				} catch (HttpClientErrorException.NotFound e) {
+					log.debug("already deleted 48h inactivity notification for user {}", userId);
+				} catch (Exception e) {
+					log.error("Failed to schedule 48-hour inactivity reminder for user: {}", userId, e);
+				}
 				break;
 			}
 			weekDataRepository.save(userWeekData);
 		}
+	}
+
+	public double calculateEffortAdjustedAdherence(Long plannedMainWorkoutDuration, Long completedMainWorkoutDuration,
+			Double speedKmh, Double inclinePercent) {
+
+		// Handle nulls by defaulting to 0.0
+		double planned = plannedMainWorkoutDuration == null ? 0.0 : plannedMainWorkoutDuration;
+		log.info("Completed Main Workout duration:{}", completedMainWorkoutDuration);
+		double completed = completedMainWorkoutDuration == null ? 0.0 : completedMainWorkoutDuration;
+		double speed = speedKmh == null ? 0.0 : speedKmh;
+		double incline = inclinePercent == null ? 0.0 : inclinePercent;
+
+		log.info("Adherence calculation inputs - planned: {}, completed: {}, speed: {}, incline: {}", planned, completed,
+				speed, incline);
+
+		// Device without Inclination support (incline is exactly 0)
+		if (incline == 0) {
+			log.info("Device without incline support (incline=0), using time-based adherence");
+			return calculateTimeBasedAdherence(planned, completed);
+		}
+
+		// Device with Inclination support - calculate effort-adjusted adherence
+		log.info("Device with incline support, calculating effort-adjusted adherence");
+
+		// speed_m_per_min = speed_kmh * 1000 / 60
+		double speedMPerMin = speed * 1000.0 / 60.0;
+
+		// grade = incline_percent / 100
+		double grade = incline / 100.0;
+
+		// VO2 = (0.1 * speed_m_per_min) + (1.8 * speed_m_per_min * grade) + 3.5
+		double vo2AtIncline = (0.1 * speedMPerMin) + (1.8 * speedMPerMin * grade) + 3.5;
+		// MET = VO2 / 3.5
+		double metAtIncline = vo2AtIncline / 3.5;
+
+		// EffortFactor = MET(Actual_Speed, Actual_Incline) / MET(Actual_Speed, 0)
+		double vo2AtFlat = (0.1 * speedMPerMin) + 3.5;
+		double metAtFlat = vo2AtFlat / 3.5;
+
+		double effortFactor = metAtIncline / metAtFlat;
+
+		log.info("Effort calculation - metAtIncline: {}, metAtFlat: {}, effortFactor: {}", metAtIncline, metAtFlat,
+				effortFactor);
+
+		// Adherence % = (SUM(EAM_Completed) / SUM(EAM_Planned)) * 100
+		// EAM = Main_Workout_Minutes * EffortFactor
+		// Since the plan has no prescribed incline/intensity, EAM_Planned = planned *
+		// 1.0 (standard effort)
+		double eamCompleted = completed * effortFactor;
+		double eamPlanned = planned * effortFactor;
+
+		if (eamPlanned == 0) {
+			log.warn("Planned workout duration is 0, returning 0% adherence");
+			return 0.0;
+		}
+
+		double adherencePercentage = (eamCompleted / eamPlanned) * 100;
+		log.info("Final adherence calculation - eamCompleted: {}, eamPlanned: {}, adherence: {}%", eamCompleted, eamPlanned,
+				adherencePercentage);
+
+		return adherencePercentage;
+	}
+
+	private double calculateTimeBasedAdherence(double plannedMainWorkoutDuration, double completedMainWorkoutDuration) {
+		if (plannedMainWorkoutDuration == 0) {
+			return 0.0;
+		}
+		return (completedMainWorkoutDuration / plannedMainWorkoutDuration) * 100.0;
 	}
 
 }

@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.StringUtils;
@@ -19,6 +21,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.rest.webmvc.ResourceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.HttpClientErrorException;
 
 import com.sportstech.config.exception.SportstechException;
 import com.sportstech.config.request.filter.SptRsqlArgs;
@@ -106,6 +109,8 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 
 	private final NotificationUtil notificationUtil;
 
+	private final ExecutorService executor = Executors.newFixedThreadPool(4);
+
 	@Value("${workout.config.warmup.duration}")
 	private Long warmupDuration;
 
@@ -171,7 +176,7 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		UserTrainingProgrammeData userTrainingProgrammeData = programmeDataRepository.findById(userTrainingProgrammeDataId)
 				.orElseThrow(() -> new ResourceNotFoundException("User Training Programme Data not found"));
 		cancelProgram(userTrainingProgrammeData);
-		notificationUtil.deleteMissedSessionNotificationSchedule(userTrainingProgrammeData);
+		// notificationUtil.deleteMissedSessionNotificationSchedule(userTrainingProgrammeData);
 		return "Cancelled successfully";
 	}
 
@@ -248,7 +253,29 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		trainingProgrammeRepository.save(trainingProgramme);
 
 		// TODO: Start User session missed data scheduler
-		notificationUtil.scheduleMissedMoveSessionNotification(userTrainingProgrammeData);
+		// notificationUtil.scheduleMissedMoveSessionNotification(userTrainingProgrammeData);
+
+		// Day 0 nudge
+		String authToken = AuthUtil.getAuthToken();
+		try {
+			notificationUtil.scheduleDay0NudgeNotification(userTrainingProgrammeData);
+			log.info("Day 0 nudge reminder scheduled for user: {}", userId);
+		} catch (HttpClientErrorException e) {
+			log.error("HTTP error while scheduling Day 0 nudge reminder for user: {}. Status: {}", userId, e.getStatusCode(),
+					e);
+		} catch (Exception e) {
+			log.error("Failed to schedule Day 0 nudge reminder for user: {}", userId, e);
+		}
+
+		try {
+			notificationUtil.schedule48HourInactivityReminder(userTrainingProgrammeData);
+			log.info("48-hour inactivity reminder scheduled for user: {}", userId);
+		} catch (HttpClientErrorException e) {
+			log.error("HTTP error while scheduling 48-hour inactivity reminder for user: {}. Status: {}", userId,
+					e.getStatusCode(), e);
+		} catch (Exception e) {
+			log.error("Failed to schedule 48-hour inactivity reminder for user: {}", userId, e);
+		}
 
 		return userTrainingProgrammeDataService.getOne(userTrainingProgrammeData.getId());
 	}
@@ -306,6 +333,7 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		return trainingProgrammeScheduleDayRepository.save(day);
 	}
 
+	@Transactional
 	public void updateFeedbackScore(WorkoutSessionCompletedEventData request) {
 
 		Long moveConfigId = request.getMoveConfigId();
@@ -316,20 +344,18 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 				.findMoveTimeslotDataByHistory(workoutHistoryId);
 		if (userTimeSlot.isPresent()) { // completed kafka event consumed
 			log.info("active time slot  present");
-			scoreBasedUnlock(userTimeSlot.get(), feedbackScore, moveConfigId, moveQuickStartId);
+			scoreBasedUnlock(request, userTimeSlot.get(), feedbackScore, moveConfigId, moveQuickStartId);
 		} else {
 			log.info("active time slot not present");
 			moveTrainingProgrammeUtil.updateWorkoutPosition(request, "feedback");
 			Optional<UserTrainingProgrammeScheduleTimeSlotData> userFeedbackTimeSlot = timeSlotDataRepository
 					.findMoveTimeslotDataByHistory(workoutHistoryId);
-			log.info("workoutHistoryId : {}", workoutHistoryId);
 			if (userFeedbackTimeSlot.isPresent()) {
 				log.info("active time slot  present");
-				scoreBasedUnlock(userFeedbackTimeSlot.get(), feedbackScore, moveConfigId, moveQuickStartId);
+				scoreBasedUnlock(request, userFeedbackTimeSlot.get(), feedbackScore, moveConfigId, moveQuickStartId);
 			} else {
 				log.info("active time slot not present");
 			}
-
 		}
 
 	}
@@ -404,10 +430,40 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		});
 
 		programmeDataRepository.save(userTrainingProgrammeData);
-
 		TrainingProgramme trainingProgramme = userTrainingProgrammeData.getProgramme();
 		trainingProgramme.setStatus(NEW);
 		trainingProgrammeRepository.save(trainingProgramme);
+		try {
+			notificationUtil.delete48HourInactivityReminder(userTrainingProgrammeData);
+			log.info("Deleted 48h notification for user training programme {}", userTrainingProgrammeData.getId());
+		} catch (HttpClientErrorException.NotFound e) {
+			log.debug("Already deleted 48h notification for user training programme {}", userTrainingProgrammeData.getId());
+		} catch (Exception e) {
+			log.error("Could not delete 48h notification for user training programme {}", userTrainingProgrammeData.getId(),
+					e);
+		}
+
+		try {
+			notificationUtil.deleteUsualTimeNotificationJob(userTrainingProgrammeData);
+			log.info("Deleted usual time notification for user training programme {}", userTrainingProgrammeData.getId());
+		} catch (HttpClientErrorException.NotFound e) {
+			log.debug("Already deleted usual time notification for user training programme {}",
+					userTrainingProgrammeData.getId());
+		} catch (Exception e) {
+			log.error("Could not delete usual time notification for user training programme {}",
+					userTrainingProgrammeData.getId(), e);
+		}
+
+		try {
+			notificationUtil.deleteDay0NudgeNotificationSchedule(userTrainingProgrammeData);
+			log.info("Deleted day 0 nudge notification for user training programme {}", userTrainingProgrammeData.getId());
+		} catch (HttpClientErrorException.NotFound e) {
+			log.debug("Already deleted day 0 nudge notification for user training programme {}",
+					userTrainingProgrammeData.getId());
+		} catch (Exception e) {
+			log.error("Could not delete day 0 nudge notification for user training programme {}",
+					userTrainingProgrammeData.getId(), e);
+		}
 
 	}
 
@@ -517,9 +573,21 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		}
 	}
 
-	private void scoreBasedUnlock(UserTrainingProgrammeScheduleTimeSlotData timeSlot, int feedbackScore,
-			Long moveConfigId, Long moveQuickStartId) {
+	private void scoreBasedUnlock(WorkoutSessionCompletedEventData req,
+			UserTrainingProgrammeScheduleTimeSlotData timeSlot, int feedbackScore, Long moveConfigId, Long moveQuickStartId) {
+
 		timeSlot.setWorkouFeedbackScore(feedbackScore);
+		if (req.getPlannedMainWorkoutDuration() != null && req.getPlannedMainWorkoutDuration() > 0
+				&& req.getCompletedMainWorkoutDuration() != null && req.getCompletedMainWorkoutDuration() > 0) {
+
+			double adherence = moveTrainingProgrammeUtil.calculateEffortAdjustedAdherence(req.getPlannedMainWorkoutDuration(),
+					req.getCompletedMainWorkoutDuration(), req.getAvgSpeed(), req.getAvgIncline());
+			timeSlot.setAdherencePercentage(adherence);
+			log.info("scoreBasedUnlock updated adherence to {} based on duration planned:{} completed:{}", adherence,
+					req.getPlannedMainWorkoutDuration(), req.getCompletedMainWorkoutDuration());
+		} else {
+			log.info("Skipping adherence calculation in scoreBasedUnlock as duration data is missing");
+		}
 		timeSlotDataRepository.save(timeSlot);
 
 		Optional<UserTrainingProgrammeData> userTrainingProgrammeData = programmeDataRepository
@@ -548,7 +616,20 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 			programmeDataRepository.save(utp);
 		}
 
+		// Almost There Reminder (Check if user completed >= 70% of week)
+		// Trigger if >= 70% completed AND exactly 1 session remaining
+		if (timeSlot.getDayData() != null && timeSlot.getDayData().getWeekData() != null) {
+			checkAndSendAlmostThereReminder(timeSlot.getDayData().getWeekData(), timeSlot.getId());
+		}
+
 		findSessionPosition(moveConfigId, moveQuickStartId);
+	}
+
+	@Override
+	public void stopDay0Nudge(Long userTrainingProgrammeDataId) {
+		UserTrainingProgrammeData userTrainingProgrammeData = programmeDataRepository.findById(userTrainingProgrammeDataId)
+				.orElseThrow(() -> new ResourceNotFoundException("User Training Programme Data not found"));
+		notificationUtil.deleteDay0NudgeNotificationSchedule(userTrainingProgrammeData);
 	}
 
 	private void findSessionPosition(Long moveConfigId, Long moveQuickStartId) {
@@ -576,7 +657,8 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 					.getConfigurationForLevel(activeProgrammeScore.getProgrammeLevel(), weekScore.doubleValue());
 			UserTrainingProgrammeData userActiveProgramme = programmeDataRepository
 					.findById(activeProgrammeScore.getUserProgrammeId()).orElseThrow();
-			weekAdjustment(userActiveProgramme, activeProgrammeScore, weekProgressRule, moveQuickStartId);
+			weekAdjustment(userActiveProgramme, activeProgrammeScore, weekProgressRule, weekScore.doubleValue(),
+					moveQuickStartId);
 		}
 	}
 
@@ -589,7 +671,7 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 
 	private void weekAdjustment(UserTrainingProgrammeData userActiveProgramme,
 			ActiveProgrammeWithScoreDTO activeProgrammeScore, MoveProgrammeProgressScalingRuleDTO weekProgressRule,
-			Long moveQuickStartId) {
+			double weekScore, Long moveQuickStartId) {
 		MoveCapConfiguration recommendedCap = moveCapConfig.getByLevel(activeProgrammeScore.getProgrammeLevel());
 		UserTrainingProgrammeScheduleWeekData userActiveWeek = userActiveProgramme.getWeekData().stream()
 				.filter(wd -> wd.getId().equals(activeProgrammeScore.getUserActiveWeekId())).findFirst()
@@ -633,6 +715,15 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 		userActiveProgramme.setPendingFeedbackWorkoutId(null);
 		programmeDataRepository.save(userActiveProgramme);
 
+		// Send progress scaling notification
+		try {
+			notificationUtil.sendProgressScalingNotification(userActiveProgramme, weekProgressRule.getAction(), weekScore);
+			log.info("Progress scaling notification sent - programme: {}, action: {}, WRS: {}", userActiveProgramme.getId(),
+					weekProgressRule.getAction(), weekScore);
+		} catch (Exception e) {
+			log.error("Failed to send progress scaling notification", e);
+		}
+
 		unloclNextWeek(newWeekSession, newWeekDuration, moveQuickStartId);
 	}
 
@@ -645,8 +736,14 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 			Optional<UserTrainingProgrammeData> userTrainingprogrammeData = programmeDataRepository
 					.findById(nextLockedTimeSlot.get().getUserdataid());
 			userTrainingprogrammeData.ifPresent(programmeData -> {
-				log.info("Scheduling notification for active programme while unlocking  next week: {}", programmeData.getId());
-				notificationUtil.scheduleMissedMoveSessionNotification(programmeData);
+				log.info("Scheduling usual time remainder notification for active programme while unlocking  next week: {}",
+						programmeData.getId());
+				try {
+					notificationUtil.scheduleUsualTimeReminder(programmeData);
+					log.info("Usual time reminder scheduled for user {} while unlocking next week", userId);
+				} catch (Exception e) {
+					log.error("Failed to schedule usual time reminder for user {} while unlocking next week", userId, e);
+				}
 			});
 		}
 	}
@@ -727,6 +824,49 @@ public class MoveTrainingProgrammeServiceImpl implements MoveTrainingProgrammeSe
 
 	private int clamp(int value, int min, int max) {
 		return Math.max(min, Math.min(max, value));
+	}
+
+	private void checkAndSendAlmostThereReminder(UserTrainingProgrammeScheduleWeekData weekData,
+			Long currentCompletedTimeSlotId) {
+		try {
+			long totalSessions = 0;
+			long completedSessions = 0;
+
+			for (UserTrainingProgrammeScheduleDayData day : weekData.getDayData()) {
+				if (!day.getDay().getRestDay()) {
+					for (UserTrainingProgrammeScheduleTimeSlotData ts : day.getTimeSlotData()) {
+						if (WORKOUT.equalsIgnoreCase(ts.getTimeSlot().getActivityType())) {
+							totalSessions++;
+							if (COMPLETED.equalsIgnoreCase(ts.getStatus()) || ts.getId().equals(currentCompletedTimeSlotId)) {
+								completedSessions++;
+							}
+						}
+					}
+				}
+			}
+
+			if (totalSessions > 0) {
+				double completionPercentage = (double) completedSessions / totalSessions;
+				// Trigger if >= 70% completed AND exactly 1 session remaining (to avoid
+				// duplicates and ensure "Almost There" context)
+				// Note: completedSessions count includes the one just completed because status
+				// is updated before calling scoreBasedUnlock
+				if (completionPercentage >= 0.70 && completedSessions == (totalSessions - 1)) {
+					log.info("Triggering Almost There Reminder - Week: {}, Progress: {}/{} ({:.2f}%)", weekData.getId(),
+							completedSessions, totalSessions, completionPercentage * 100);
+
+					// Need to fetch full programme data for notification
+					UserTrainingProgrammeData programmeData = programmeDataRepository
+							.findById(weekData.getUserTrainingProgrammeData().getId()).orElse(null);
+
+					if (programmeData != null) {
+						notificationUtil.sendAlmostThereReminder(programmeData);
+					}
+				}
+			}
+		} catch (Exception e) {
+			log.error("Error checking Almost There Reminder conditions", e);
+		}
 	}
 
 }

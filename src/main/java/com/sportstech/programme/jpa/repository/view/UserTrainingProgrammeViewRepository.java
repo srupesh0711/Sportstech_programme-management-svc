@@ -55,4 +55,15 @@ public interface UserTrainingProgrammeViewRepository extends SportstechRepositor
 			""", nativeQuery = true)
 	Page<UserTrainingProgramme> findCompletedSmovePrograms(@Param("userId") Long userId, Pageable pageable);
 
+	@Query(value = """
+			SELECT EXISTS (
+			   SELECT 1
+			   FROM workout_history wh
+			   JOIN user_training_programme_data pd ON wh.user_training_programme_data_id = pd.id
+			   WHERE pd.user_id = :userId
+			   AND pd.programme_id = :programmeId
+			)
+			""", nativeQuery = true)
+	boolean hasCompletedAnyWorkout(@Param("userId") Long userId, @Param("programmeId") Long programmeId);
+
 }
