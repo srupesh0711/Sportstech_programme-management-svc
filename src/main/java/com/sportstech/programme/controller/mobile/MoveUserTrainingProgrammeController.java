@@ -125,4 +125,16 @@ public class MoveUserTrainingProgrammeController {
 						HttpStatus.OK, moveTrainingProgrammeService.skipRecommendedWeek());
 	}
 
+	@PostMapping(value = { "/training/day0-nudge/stop/{userTrainingProgrammeDataId}",
+			"/training/day0-nudge/stop/{userTrainingProgrammeDataId}/" })
+	public ResponseEntity<StandardResponseData<String>> stopDay0Nudge(
+			@PathVariable("userTrainingProgrammeDataId") Long userTrainingProgrammeDataId) {
+		moveTrainingProgrammeService.stopDay0Nudge(userTrainingProgrammeDataId);
+		return Response
+				.standard(
+						systemMessageHandler
+								.getSystemMessage(SystemMessageCodeConstants.SUCCESS, SystemMessageScopeConstants.GLOBAL).getBody(),
+						HttpStatus.OK, "Success");
+	}
+
 }
