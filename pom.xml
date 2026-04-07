@@ -16,7 +16,7 @@
 	<properties>
 		<java.version>17</java.version>
 		<spring-cloud.version>2022.0.4</spring-cloud.version>
-		<stl-config.version>0.0.51</stl-config.version>
+		<stl-config.version>0.0.52-SNAPSHOT-26</stl-config.version>
 		<programme-model-library.version>0.0.17</programme-model-library.version>
 		<communication-model-library.version>0.0.18</communication-model-library.version>
 		<common-utils.version>0.0.24</common-utils.version>
@@ -137,6 +137,19 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+
+		<dependency>
+			<groupId>net.logstash.logback</groupId>
+			<artifactId>logstash-logback-encoder</artifactId>
+			<version>7.4</version>
+		</dependency>
+		<!-- OTel tracing API - optional so non-tracing services skip it. Implementation is provided by Java Agent -->
+		<dependency>
+			<groupId>io.opentelemetry</groupId>
+			<artifactId>opentelemetry-api</artifactId>
+			<optional>true</optional>
+		</dependency>
+
 	</dependencies>
 
 	<build>
