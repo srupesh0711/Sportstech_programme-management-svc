@@ -50,14 +50,33 @@ spec:
         env:
         - name: PROFILE
           value: "dev"
+        - name: ENVIRONMENT
+          value: "dev"
         - name: JAVA_OPTS
           value: "-Xms1.5g -Xmx1.5g"  # JVM heap size options
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        - name: POD_NAMESPACE
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.namespace
+          # --- OpenTelemetry Tracing ---
+        - name: OTEL_SERVICE_NAME
+          value: "program-mgmt"
+        - name: JAVA_TOOL_OPTIONS
+          value: "-javaagent:/opentelemetry-javaagent.jar"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://otel-collector.opensearch.svc.cluster.local:4317"
+        - name: OTEL_EXPORTER_OTLP_PROTOCOL
+          value: "grpc"
         resources:
           requests:
             memory: "2Gi"    
             cpu: "100m"          
           limits:
-            memory: "2Gi"     
+            memory: "2Gi"
 #             cpu: "300m"     
 # ---
 # apiVersion: autoscaling/v2
