@@ -71,6 +71,12 @@ spec:
           value: "http://otel-collector.opensearch.svc.cluster.local:4317"
         - name: OTEL_EXPORTER_OTLP_PROTOCOL
           value: "grpc"
+        - name: OTEL_INSTRUMENTATION_KAFKA_ENABLED
+          value: "true"
+        - name: OTEL_INSTRUMENTATION_MESSAGING_EXPERIMENTAL_RECEIVE_TELEMETRY_ENABLED
+          value: "true"
+        - name: OTEL_INSTRUMENTATION_REDISSON_ENABLED
+          value: "false"   # ← disables all Redisson/Redis spans at source
         resources:
           requests:
             memory: "3Gi"
