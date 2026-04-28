@@ -21,7 +21,7 @@
 		<communication-model-library.version>0.0.18</communication-model-library.version>
 		<common-utils.version>0.0.24</common-utils.version>
 		<user-model-library.version>0.0.46</user-model-library.version>
-		<workout-model-library.version>0.0.47-SNAPSHOT-1</workout-model-library.version>
+		<workout-model-library.version>0.0.47</workout-model-library.version>
 	</properties>
 	
 	 <dependencyManagement>
